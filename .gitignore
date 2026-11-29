@@ -1,0 +1,15 @@
+# Parollar və mühit
+.env
+.venv/
+
+# PyCharm ayarları
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+
+# Loglar və müvəqqəti fayllar
+logs/
+*.log
+.ipynb_checkpoints/
