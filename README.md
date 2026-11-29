@@ -11,10 +11,10 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 | ERP | `CUST_AZ12`, `LOC_A101`, `PX_CAT_G1V2` |
 
 ## Project structure
-datasets/ source CSV files (CRM, ERP)
-docs/ architecture and data model diagrams
-scripts/ SQL scripts (bronze, silver, gold)
-tests/ data quality checks
+- `datasets/` – source CSV files (CRM, ERP)
+- `docs/` – architecture and data model diagrams
+- `scripts/` – SQL scripts (bronze, silver, gold)
+- `tests/` – data quality checks
 
 
 ## Status
