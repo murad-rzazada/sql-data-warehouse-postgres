@@ -3,7 +3,8 @@
 Modern data warehouse built with the **Medallion architecture** (bronze → silver → gold) on **PostgreSQL (Neon)**.
 
 Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com/DataWithBaraa/sql-data-warehouse-project), originally built on SQL Server. All scripts are rewritten for PostgreSQL.
-
+## Architecture
+![Data Architecture](docs/data_architecture.png)
 ## Sources
 | System | Files |
 |---|---|
