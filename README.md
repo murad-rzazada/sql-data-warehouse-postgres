@@ -7,6 +7,9 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 ## Architecture
 ![Data Architecture](docs/data_architecture.png)
 
+## Data Flow
+![Data Flow](docs/data_flow.png)
+
 ## Sources
 | System | Files |
 |---|---|
@@ -25,7 +28,7 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 - [x] Data architecture design
 - [x] Project initialization: Git repo, structure, datasets
 - [x] Naming conventions
-- [ ] Bronze layer
+- [x] Bronze layer
 - [ ] Silver layer
 - [ ] Gold layer
 - [ ] Documentation: data catalog, data flow
