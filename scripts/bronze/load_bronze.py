@@ -77,7 +77,12 @@ def main():
     logger.info("Bronze yüklənməsi başladı")
     try:
         with psycopg.connect(dsn) as conn:
+            current_source = None
             for table, path in SOURCES:
+                source = table.split(".")[1].split("_")[0].upper()  # bronze.crm_cust_info → CRM
+                if source != current_source:
+                    logger.info("------ Loading %s tables ------", source)
+                    current_source = source
                 load_table(conn, table, path)
     except Exception:
         logger.exception("Bronze yüklənməsi uğursuz oldu")
