@@ -19,7 +19,6 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 
 
 ## Status
-## Status
 - [x] Requirements analysis
 - [x] Data architecture design
 - [x] Project initialization: Git repo, structure, datasets
