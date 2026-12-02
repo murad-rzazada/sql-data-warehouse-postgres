@@ -19,4 +19,12 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 
 
 ## Status
-🚧 In progress
+## Status
+- [x] Requirements analysis
+- [x] Data architecture design
+- [x] Project initialization: Git repo, structure, datasets
+- [ ] Naming conventions
+- [ ] Bronze layer
+- [ ] Silver layer
+- [ ] Gold layer
+- [ ] Documentation: data catalog, data flow
