@@ -1,4 +1,39 @@
--- crm_prd_info
+/*
+===============================================================================
+Quality Checks: Silver Layer
+===============================================================================
+Purpose:
+    Checks data quality in the 'silver' schema after loading:
+    NULL or duplicate primary keys, unwanted spaces, standardized values,
+    invalid date ranges and history consistency.
+
+Usage:
+    Run after loading the silver layer.
+    Expectation: every query returns NO rows
+    (except SELECT DISTINCT checks, which show the allowed values).
+===============================================================================
+*/
+
+-- ============ crm_cust_info ============
+
+-- Dublikat və ya NULL primary key
+SELECT cst_id, COUNT(*) FROM silver.crm_cust_info
+GROUP BY cst_id HAVING COUNT(*) > 1 OR cst_id IS NULL;
+
+-- Artıq boşluqlar
+SELECT cst_firstname FROM silver.crm_cust_info WHERE cst_firstname != TRIM(cst_firstname);
+SELECT cst_lastname  FROM silver.crm_cust_info WHERE cst_lastname  != TRIM(cst_lastname);
+
+-- Standartlaşdırılmış dəyərlər (Female / Male / n/a və Single / Married / n/a)
+SELECT DISTINCT cst_gndr           FROM silver.crm_cust_info;
+SELECT DISTINCT cst_marital_status FROM silver.crm_cust_info;
+
+-- Completeness: iki rəqəm bərabər olmalıdır
+SELECT (SELECT COUNT(*) FROM silver.crm_cust_info)          AS silver_rows,
+       (SELECT COUNT(DISTINCT cst_id) FROM bronze.crm_cust_info) AS distinct_ids;
+
+-- ============ crm_prd_info ============
+
 -- Dublikat və ya NULL primary key
 SELECT prd_id, COUNT(*) FROM silver.crm_prd_info
 GROUP BY prd_id HAVING COUNT(*) > 1 OR prd_id IS NULL;
