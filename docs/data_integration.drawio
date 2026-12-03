@@ -1,0 +1,55 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Data Integration" id="dataintegration">
+    <mxGraphModel dx="1241" dy="677" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="960" pageHeight="820" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="crm_box" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=none;dashed=1;strokeWidth=2;strokeColor=#2E75B6;" value="" vertex="1">
+          <mxGeometry height="600" width="360" x="20" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="crm_title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=26;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#2E75B6;" value="CRM" vertex="1">
+          <mxGeometry height="40" width="120" x="140" y="25" as="geometry" />
+        </mxCell>
+        <mxCell id="erp_box" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=none;dashed=1;strokeWidth=2;strokeColor=#548235;" value="" vertex="1">
+          <mxGeometry height="600" width="360" x="560" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="erp_title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=26;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#548235;" value="ERP" vertex="1">
+          <mxGeometry height="40" width="120" x="680" y="25" as="geometry" />
+        </mxCell>
+        <mxCell id="sales" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#DEEBF7;strokeColor=#2E75B6;strokeWidth=2;fontSize=13;fontColor=#262626;" value="&lt;div style=&quot;text-align:left;padding:4px&quot;&gt;&lt;b style=&quot;font-size:15px&quot;&gt;crm_sales_details&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;color:#595959&quot;&gt;Transactional records: sales &amp;amp; orders&lt;/i&gt;&lt;br&gt;&lt;br&gt;🔑 sls_prd_key&lt;br&gt;🔑 sls_cust_id&lt;/div&gt;" vertex="1">
+          <mxGeometry height="105" width="280" x="60" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="prd" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#DEEBF7;strokeColor=#2E75B6;strokeWidth=2;fontSize=13;fontColor=#262626;" value="&lt;div style=&quot;text-align:left;padding:4px&quot;&gt;&lt;b style=&quot;font-size:15px&quot;&gt;crm_prd_info&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;color:#595959&quot;&gt;Current &amp;amp; history product info&lt;/i&gt;&lt;br&gt;&lt;br&gt;🔑 prd_key&lt;/div&gt;" vertex="1">
+          <mxGeometry height="90" width="280" x="60" y="265" as="geometry" />
+        </mxCell>
+        <mxCell id="cust" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#DEEBF7;strokeColor=#2E75B6;strokeWidth=2;fontSize=13;fontColor=#262626;" value="&lt;div style=&quot;text-align:left;padding:4px&quot;&gt;&lt;b style=&quot;font-size:15px&quot;&gt;crm_cust_info&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;color:#595959&quot;&gt;Customer information&lt;/i&gt;&lt;br&gt;&lt;br&gt;🔑 cst_id&lt;br&gt;🔑 cst_key&lt;/div&gt;" vertex="1">
+          <mxGeometry height="105" width="280" x="60" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="cat" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#E2F0D9;strokeColor=#548235;strokeWidth=2;fontSize=13;fontColor=#262626;" value="&lt;div style=&quot;text-align:left;padding:4px&quot;&gt;&lt;b style=&quot;font-size:15px&quot;&gt;erp_px_cat_g1v2&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;color:#595959&quot;&gt;Product categories&lt;/i&gt;&lt;br&gt;&lt;br&gt;🔑 id&lt;/div&gt;" vertex="1">
+          <mxGeometry height="90" width="280" x="600" y="265" as="geometry" />
+        </mxCell>
+        <mxCell id="az12" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#E2F0D9;strokeColor=#548235;strokeWidth=2;fontSize=13;fontColor=#262626;" value="&lt;div style=&quot;text-align:left;padding:4px&quot;&gt;&lt;b style=&quot;font-size:15px&quot;&gt;erp_cust_az12&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;color:#595959&quot;&gt;Customer: birthdate, gender&lt;/i&gt;&lt;br&gt;&lt;br&gt;🔑 cid&lt;/div&gt;" vertex="1">
+          <mxGeometry height="90" width="280" x="600" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="loc" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#E2F0D9;strokeColor=#548235;strokeWidth=2;fontSize=13;fontColor=#262626;" value="&lt;div style=&quot;text-align:left;padding:4px&quot;&gt;&lt;b style=&quot;font-size:15px&quot;&gt;erp_loc_a101&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;color:#595959&quot;&gt;Customer location: country&lt;/i&gt;&lt;br&gt;&lt;br&gt;🔑 cid&lt;/div&gt;" vertex="1">
+          <mxGeometry height="90" width="280" x="600" y="545" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" edge="1" parent="1" source="sales" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#404040;fontSize=11;fontColor=#C00000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="prd" value="sls_prd_key = SUBSTRING(prd_key, 7)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" edge="1" parent="1" source="sales" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#404040;fontSize=11;fontColor=#C00000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.7;entryX=0;entryY=0.3;" target="cust" value="sls_cust_id = cst_id">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r3" edge="1" parent="1" source="prd" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#404040;fontSize=11;fontColor=#C00000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="cat" value="REPLACE(SUBSTRING(prd_key,1,5),&#39;-&#39;,&#39;_&#39;) = id">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r4" edge="1" parent="1" source="az12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#404040;fontSize=11;fontColor=#C00000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.3;" target="cust" value="cid without &#39;NAS&#39; prefix = cst_key">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r5" edge="1" parent="1" source="loc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#404040;fontSize=11;fontColor=#C00000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.75;" target="cust" value="REPLACE(cid,&#39;-&#39;,&#39;&#39;) = cst_key">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

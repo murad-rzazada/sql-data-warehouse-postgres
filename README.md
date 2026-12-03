@@ -10,6 +10,9 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 ## Data Flow
 ![Data Flow](docs/data_flow.png)
 
+## Data Integration
+![Data Integration](docs/data_integration.png)
+
 ## Sources
 | System | Files |
 |---|---|
