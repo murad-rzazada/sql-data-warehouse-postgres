@@ -62,3 +62,27 @@ WHERE prd_end_dt >= next_start;
 SELECT prd_key, COUNT(*) FROM silver.crm_prd_info
 WHERE prd_end_dt IS NULL
 GROUP BY prd_key HAVING COUNT(*) > 1;
+
+-- ============ crm_sales_details ============
+
+-- Tarixlərin ardıcıllığı
+SELECT * FROM silver.crm_sales_details
+WHERE sls_order_dt > sls_ship_dt OR sls_order_dt > sls_due_dt;
+
+-- Biznes qaydası: sales = quantity * price, hamısı müsbət
+SELECT DISTINCT sls_sales, sls_quantity, sls_price
+FROM silver.crm_sales_details
+WHERE sls_sales != sls_quantity * sls_price
+   OR sls_sales IS NULL OR sls_quantity IS NULL OR sls_price IS NULL
+   OR sls_sales <= 0    OR sls_quantity <= 0    OR sls_price <= 0;
+
+-- Referans bütövlüyü: məhsul və müştəri tapılmalıdır
+SELECT * FROM silver.crm_sales_details s
+WHERE NOT EXISTS (SELECT 1 FROM silver.crm_prd_info p  WHERE p.prd_key = s.sls_prd_key);
+
+SELECT * FROM silver.crm_sales_details s
+WHERE NOT EXISTS (SELECT 1 FROM silver.crm_cust_info c WHERE c.cst_id = s.sls_cust_id);
+
+-- Completeness: sətir sayı bronze ilə eyni olmalıdır (filtr yoxdur)
+SELECT (SELECT COUNT(*) FROM bronze.crm_sales_details) AS bronze_rows,
+       (SELECT COUNT(*) FROM silver.crm_sales_details) AS silver_rows;
