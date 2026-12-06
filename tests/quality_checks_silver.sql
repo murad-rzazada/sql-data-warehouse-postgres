@@ -86,3 +86,47 @@ WHERE NOT EXISTS (SELECT 1 FROM silver.crm_cust_info c WHERE c.cst_id = s.sls_cu
 -- Completeness: sətir sayı bronze ilə eyni olmalıdır (filtr yoxdur)
 SELECT (SELECT COUNT(*) FROM bronze.crm_sales_details) AS bronze_rows,
        (SELECT COUNT(*) FROM silver.crm_sales_details) AS silver_rows;
+
+-- ============ erp_cust_az12 ============
+
+-- Gələcək doğum tarixləri (nəticə boş olmalıdır)
+SELECT bdate FROM silver.erp_cust_az12 WHERE bdate > CURRENT_DATE;
+
+-- Cins dəyərləri (nəticə: Female, Male, n/a)
+SELECT DISTINCT gen FROM silver.erp_cust_az12;
+
+-- CRM-də tapılmayan müştərilər (nəticə boş olmalıdır)
+SELECT cid FROM silver.erp_cust_az12 e
+WHERE NOT EXISTS (SELECT 1 FROM silver.crm_cust_info c WHERE c.cst_key = e.cid);
+
+-- ============ erp_loc_a101 ============
+
+-- Ölkə dəyərləri (yalnız tam adlar və n/a, kod olmamalıdır)
+SELECT DISTINCT cntry FROM silver.erp_loc_a101 ORDER BY cntry;
+
+-- CRM-də tapılmayan müştərilər (nəticə boş olmalıdır)
+SELECT cid FROM silver.erp_loc_a101 l
+WHERE NOT EXISTS (SELECT 1 FROM silver.crm_cust_info c WHERE c.cst_key = l.cid);
+
+-- ============ erp_px_cat_g1v2 ============
+
+-- Artıq boşluqlar (nəticə boş olmalıdır)
+SELECT * FROM silver.erp_px_cat_g1v2
+WHERE cat != TRIM(cat) OR subcat != TRIM(subcat) OR maintenance != TRIM(maintenance);
+
+-- Standart dəyərlər
+SELECT DISTINCT cat         FROM silver.erp_px_cat_g1v2;
+SELECT DISTINCT maintenance FROM silver.erp_px_cat_g1v2;
+
+-- ============ Completeness: bütün ERP cədvəlləri ============
+SELECT 'erp_cust_az12' AS table_name,
+       (SELECT COUNT(*) FROM bronze.erp_cust_az12) AS bronze_rows,
+       (SELECT COUNT(*) FROM silver.erp_cust_az12) AS silver_rows
+UNION ALL
+SELECT 'erp_loc_a101',
+       (SELECT COUNT(*) FROM bronze.erp_loc_a101),
+       (SELECT COUNT(*) FROM silver.erp_loc_a101)
+UNION ALL
+SELECT 'erp_px_cat_g1v2',
+       (SELECT COUNT(*) FROM bronze.erp_px_cat_g1v2),
+       (SELECT COUNT(*) FROM silver.erp_px_cat_g1v2);
