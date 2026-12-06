@@ -32,6 +32,6 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 - [x] Project initialization: Git repo, structure, datasets
 - [x] Naming conventions
 - [x] Bronze layer
-- [ ] Silver layer
+- [x] Silver layer
 - [ ] Gold layer
 - [ ] Documentation: data catalog, data flow
