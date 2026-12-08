@@ -1,3 +1,26 @@
+/*
+===============================================================================
+Quality Checks: Gold Layer
+===============================================================================
+Purpose:
+    Validates the star schema after loading: grain, completeness,
+    standardized values and referential integrity between facts and dimensions.
+    Surrogate key uniqueness is guaranteed by PRIMARY KEY / UNIQUE constraints.
+
+Usage:
+    Run after loading the gold layer.
+    Expectation: every query returns NO rows
+    (except SELECT DISTINCT and statistics queries, marked below).
+===============================================================================
+*/
+
+-- ============ Grain: fact_sales ============
+-- One row = one product in one order (order line). Expectation: no rows.
+SELECT sls_ord_num, sls_prd_key, COUNT(*)
+FROM silver.crm_sales_details
+GROUP BY sls_ord_num, sls_prd_key
+HAVING COUNT(*) > 1;
+
 -- ============ gold.dim_customers ============
 
 -- Completeness: silver ilə eyni sayda müştəri

@@ -1,3 +1,21 @@
+/*
+===============================================================================
+Load Gold Layer (Silver -> Gold)
+===============================================================================
+Purpose:
+    Integrates silver tables into the star schema.
+        - Dimensions: MERGE on the business key (SCD1) -> surrogate keys stay stable.
+        - Facts: TRUNCATE + INSERT with surrogate key lookup from dimensions.
+    Load order: dimensions first, then facts.
+
+STATUS:
+    Draft - plain SQL blocks, built object by object.
+    Will be wrapped into the PL/pgSQL procedure gold.load_gold()
+    once all 3 objects are done.
+===============================================================================
+*/
+
+-- ============ gold.dim_customers ============
 MERGE INTO gold.dim_customers AS tgt
 USING (
     SELECT

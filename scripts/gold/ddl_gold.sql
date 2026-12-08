@@ -1,3 +1,19 @@
+/*
+===============================================================================
+DDL Script: Create Gold Tables
+===============================================================================
+Script Purpose:
+    Creates the star schema tables in the 'gold' schema.
+    Dimensions use an IDENTITY surrogate key (assigned once, never changes)
+    and a UNIQUE business key used by MERGE.
+
+WARNING:
+    DROP TABLE deletes the table and all its data, including surrogate keys.
+    Facts referencing the dimension must be reloaded afterwards.
+===============================================================================
+*/
+
+-- ============ gold.dim_customers ============
 DROP VIEW  IF EXISTS gold.dim_customers;   -- əvvəlki dərsdən view yaratmısınızsa
 DROP TABLE IF EXISTS gold.dim_customers;
 
