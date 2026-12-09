@@ -27,8 +27,8 @@ Integrates the CRM (main source) with two ERP tables.
 | `customer_number` | VARCHAR(50) | Alphanumeric customer code used for tracking and referencing. | `AW00011000` | `crm_cust_info.cst_key` |
 | `first_name` | VARCHAR(50) | Customer's first name (trimmed). | `Jon` | `crm_cust_info.cst_firstname` |
 | `last_name` | VARCHAR(50) | Customer's last name (trimmed). | `Yang` | `crm_cust_info.cst_lastname` |
-| `country` | VARCHAR(50) | Country of residence. | `Australia`, `Germany`, `United States`, `n/a` | `erp_loc_a101.cntry` |
-| `marital_status` | VARCHAR(50) | Marital status. | `Married`, `Single`, `n/a` | `crm_cust_info.cst_marital_status` |
+| `country` | VARCHAR(50) | Country of residence. | `Australia`, `Canada`, `France`, `Germany`, `United Kingdom`, `United States`, `n/a` | `erp_loc_a101.cntry` |
+| `marital_status` | VARCHAR(50) | Marital status. | `Married`, `Single` | `crm_cust_info.cst_marital_status` |
 | `gender` | VARCHAR(50) | Gender. The CRM is the master source; the ERP value is used only when the CRM has `n/a`. | `Male`, `Female`, `n/a` | `crm_cust_info.cst_gndr`, `erp_cust_az12.gen` |
 | `birthdate` | DATE | Date of birth (future dates are removed as invalid). | `1971-10-06` | `erp_cust_az12.bdate` |
 | `create_date` | DATE | Date the customer record was created in the CRM. | `2025-10-06` | `crm_cust_info.cst_create_date` |
@@ -44,16 +44,16 @@ Historical product versions are excluded (only rows where the source end date is
 | Column | Data type | Description | Example | Source (silver) |
 |---|---|---|---|---|
 | `product_key` | INT | Surrogate key, unique per product. Use it to join with `fact_sales`. **PK** | `1` | generated (IDENTITY) |
-| `product_id` | INT | ID of the product's current version in the CRM (changes when a new version appears). | `212` | `crm_prd_info.prd_id` |
+| `product_id` | INT | ID of the product's current version in the CRM (changes when a new version appears). | `210` | `crm_prd_info.prd_id` |
 | `product_number` | VARCHAR(50) | Business key: alphanumeric product code. Unique. | `FR-R92B-58` | `crm_prd_info.prd_key` |
 | `product_name` | VARCHAR(50) | Descriptive product name, including type, color and size. | `HL Road Frame - Black- 58` | `crm_prd_info.prd_nm` |
 | `category_id` | VARCHAR(50) | Category code; links the product to its category. | `CO_RF` | `crm_prd_info.cat_id` |
 | `category` | VARCHAR(50) | Broad classification. | `Bikes`, `Components`, `Clothing`, `Accessories`, `n/a` | `erp_px_cat_g1v2.cat` |
 | `subcategory` | VARCHAR(50) | Detailed classification within the category. | `Road Frames` | `erp_px_cat_g1v2.subcat` |
 | `maintenance` | VARCHAR(50) | Whether the product requires maintenance. | `Yes`, `No`, `n/a` | `erp_px_cat_g1v2.maintenance` |
-| `cost` | INT | Base cost of the product (current version); missing cost is `0`. | `13` | `crm_prd_info.prd_cost` |
+| `cost` | INT | Base cost of the product (current version); missing cost is `0`. | `0` | `crm_prd_info.prd_cost` |
 | `product_line` | VARCHAR(50) | Product line or series. | `Road`, `Mountain`, `Touring`, `Other Sales`, `n/a` | `crm_prd_info.prd_line` |
-| `start_date` | DATE | Date the current product version became valid. | `2012-12-28` | `crm_prd_info.prd_start_dt` |
+| `start_date` | DATE | Date the current product version became valid. | `2003-07-01` | `crm_prd_info.prd_start_dt` |
 | `dwh_create_date` | TIMESTAMPTZ | Technical: when the row was first inserted into the warehouse. | `2026-12-08 21:10:00+04` | generated |
 | `dwh_update_date` | TIMESTAMPTZ | Technical: when an attribute last changed (SCD1 update). | `NULL` | generated |
 
