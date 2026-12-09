@@ -13,8 +13,10 @@ WARNING:
 ===============================================================================
 */
 
+-- Fact dimension-lara istinad edir (FK), ona görə ilk o silinir
+DROP TABLE IF EXISTS gold.fact_sales;
+
 -- ============ gold.dim_customers ============
-DROP VIEW  IF EXISTS gold.dim_customers;   -- əvvəlki dərsdən view yaratmısınızsa
 DROP TABLE IF EXISTS gold.dim_customers;
 
 CREATE TABLE gold.dim_customers (
@@ -33,7 +35,6 @@ CREATE TABLE gold.dim_customers (
 );
 
 -- ============ gold.dim_products ============
-DROP VIEW  IF EXISTS gold.dim_products;
 DROP TABLE IF EXISTS gold.dim_products;
 
 CREATE TABLE gold.dim_products (
@@ -51,3 +52,23 @@ CREATE TABLE gold.dim_products (
     dwh_create_date   TIMESTAMPTZ DEFAULT now(),
     dwh_update_date   TIMESTAMPTZ
 );
+
+-- ============ gold.fact_sales ============
+-- Grain: bir sifarişdə bir məhsul (order_number + product_key)
+CREATE TABLE gold.fact_sales (
+    order_number     VARCHAR(50) NOT NULL,
+    product_key      INT REFERENCES gold.dim_products  (product_key),
+    customer_key     INT REFERENCES gold.dim_customers (customer_key),
+    order_date       DATE,
+    shipping_date    DATE,
+    due_date         DATE,
+    sales_amount     INT,
+    quantity         INT,
+    price            INT,
+    dwh_create_date  TIMESTAMPTZ DEFAULT now(),
+    CONSTRAINT uq_fact_sales_grain UNIQUE (order_number, product_key)
+);
+
+-- PostgreSQL FK sütunlarına avtomatik indeks yaratmır (Oracle da yaratmır)
+CREATE INDEX idx_fact_sales_product_key  ON gold.fact_sales (product_key);
+CREATE INDEX idx_fact_sales_customer_key ON gold.fact_sales (customer_key);

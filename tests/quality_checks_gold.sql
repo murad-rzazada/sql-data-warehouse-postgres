@@ -47,3 +47,35 @@ SELECT DISTINCT category FROM gold.dim_products ORDER BY category;
 
 -- Kateqoriyasız məhsullar (məlumat üçün: gözlənti 7, hamısı pedal)
 SELECT product_number, product_name FROM gold.dim_products WHERE category = 'n/a';
+
+-- ============ gold.fact_sales ============
+
+-- Completeness: silver ilə eyni sayda sətir (gözlənilən: 60398 = 60398)
+SELECT (SELECT COUNT(*) FROM silver.crm_sales_details) AS silver_rows,
+       (SELECT COUNT(*) FROM gold.fact_sales)          AS gold_rows;
+
+-- Lookup alınmayan açarlar (gözlənilən: 0, 0)
+SELECT COUNT(*) FILTER (WHERE product_key  IS NULL) AS missing_product,
+       COUNT(*) FILTER (WHERE customer_key IS NULL) AS missing_customer
+FROM gold.fact_sales;
+
+-- Baraa-nın yoxlaması: model tam bağlıdırmı (gözlənilən: boş nəticə)
+SELECT f.*
+FROM gold.fact_sales f
+LEFT JOIN gold.dim_customers c ON f.customer_key = c.customer_key
+LEFT JOIN gold.dim_products  p ON f.product_key  = p.product_key
+WHERE c.customer_key IS NULL OR p.product_key IS NULL;
+
+-- Reconciliation: məbləğlər silver ilə eyni olmalıdır
+SELECT (SELECT SUM(sls_sales)    FROM silver.crm_sales_details) AS silver_sales,
+       (SELECT SUM(sales_amount) FROM gold.fact_sales)          AS gold_sales,
+       (SELECT SUM(sls_quantity) FROM silver.crm_sales_details) AS silver_qty,
+       (SELECT SUM(quantity)     FROM gold.fact_sales)          AS gold_qty;
+
+-- Smoke test: star schema biznes sualına cavab verir
+SELECT c.country, p.category, SUM(f.sales_amount) AS total_sales
+FROM gold.fact_sales f
+JOIN gold.dim_customers c ON f.customer_key = c.customer_key
+JOIN gold.dim_products  p ON f.product_key  = p.product_key
+GROUP BY c.country, p.category
+ORDER BY total_sales DESC;

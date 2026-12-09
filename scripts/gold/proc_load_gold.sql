@@ -100,3 +100,26 @@ WHEN NOT MATCHED THEN INSERT (
     src.product_id, src.product_number, src.product_name, src.category_id, src.category,
     src.subcategory, src.maintenance, src.cost, src.product_line, src.start_date
 );
+
+-- ============ gold.fact_sales ============
+-- Full load: dimension-lar MERGE ilə yükləndikdən SONRA işləməlidir
+TRUNCATE TABLE gold.fact_sales;
+
+INSERT INTO gold.fact_sales (
+    order_number, product_key, customer_key,
+    order_date, shipping_date, due_date,
+    sales_amount, quantity, price
+)
+SELECT
+    sd.sls_ord_num,
+    pr.product_key,        -- lookup: sls_prd_key → product_key
+    cu.customer_key,       -- lookup: sls_cust_id → customer_key
+    sd.sls_order_dt,
+    sd.sls_ship_dt,
+    sd.sls_due_dt,
+    sd.sls_sales,
+    sd.sls_quantity,
+    sd.sls_price
+FROM silver.crm_sales_details sd
+LEFT JOIN gold.dim_products  pr ON sd.sls_prd_key = pr.product_number
+LEFT JOIN gold.dim_customers cu ON sd.sls_cust_id = cu.customer_id;
