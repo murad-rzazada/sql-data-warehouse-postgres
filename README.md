@@ -33,11 +33,13 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 
 
 ## Status
-- [x] Requirements analysis
-- [x] Data architecture design
-- [x] Project initialization: Git repo, structure, datasets
-- [x] Naming conventions
-- [x] Bronze layer
-- [x] Silver layer
-- [ ] Gold layer
-- [ ] Documentation: data catalog, data flow
+## How to run
+1. Create the database and schemas: `scripts/init_database.sql`
+2. Create tables: `scripts/bronze/ddl_bronze.sql`, `scripts/silver/ddl_silver.sql`, `scripts/gold/ddl_gold.sql`
+3. Create procedures: `scripts/silver/proc_load_silver.sql`, `scripts/gold/proc_load_gold.sql`
+4. Add `NEON_DWH_DSN` to `.env`, then run the full pipeline:
+   `python run_pipeline.py` (bronze → silver → gold)
+5. Validate: `tests/quality_checks_silver.sql`, `tests/quality_checks_gold.sql`
+
+## Status
+✅ Bronze, silver and gold layers complete. Planned: SCD2 for customers, `dim_date`.
