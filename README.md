@@ -44,6 +44,12 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 ## Status
 ✅ Bronze, silver and gold layers complete. Planned: SCD2 for customers, `dim_date`.
 
+## About me
+**Murad Rzazada** – BI developer (SQL, Oracle) moving into data engineering.
+Building end-to-end data pipelines with Python, PostgreSQL and cloud tools.
+
+[LinkedIn](https://www.linkedin.com/in/murad-rzazada-694422225/) · [GitHub](https://github.com/murad-rzazada)
+
 ## License & credits
 Released under the [MIT License](LICENSE).
 Based on the [SQL Data Warehouse Project](https://github.com/DataWithBaraa/sql-data-warehouse-project) by Baraa Khatib Salkini (MIT); the source datasets are from that project.
