@@ -57,3 +57,46 @@ WHEN NOT MATCHED THEN INSERT (
     src.customer_id, src.customer_number, src.first_name, src.last_name, src.country,
     src.marital_status, src.gender, src.birthdate, src.create_date
 );
+
+-- ============ gold.dim_products ============
+MERGE INTO gold.dim_products AS tgt
+USING (
+    SELECT
+        pn.prd_id                  AS product_id,
+        pn.prd_key                 AS product_number,
+        pn.prd_nm                  AS product_name,
+        pn.cat_id                  AS category_id,
+        COALESCE(pc.cat, 'n/a')         AS category,      -- no match in ERP -> 'n/a'
+        COALESCE(pc.subcat, 'n/a')      AS subcategory,
+        COALESCE(pc.maintenance, 'n/a') AS maintenance,
+        pn.prd_cost                AS cost,
+        pn.prd_line                AS product_line,
+        pn.prd_start_dt            AS start_date
+    FROM silver.crm_prd_info pn
+    LEFT JOIN silver.erp_px_cat_g1v2 pc ON pn.cat_id = pc.id
+    WHERE pn.prd_end_dt IS NULL                    -- current products only
+) AS src
+ON tgt.product_number = src.product_number         -- business key, NOT product_id
+WHEN MATCHED AND (tgt.product_id, tgt.product_name, tgt.category_id, tgt.category,
+                  tgt.subcategory, tgt.maintenance, tgt.cost, tgt.product_line, tgt.start_date)
+      IS DISTINCT FROM
+                 (src.product_id, src.product_name, src.category_id, src.category,
+                  src.subcategory, src.maintenance, src.cost, src.product_line, src.start_date)
+THEN UPDATE SET
+    product_id      = src.product_id,
+    product_name    = src.product_name,
+    category_id     = src.category_id,
+    category        = src.category,
+    subcategory     = src.subcategory,
+    maintenance     = src.maintenance,
+    cost            = src.cost,
+    product_line    = src.product_line,
+    start_date      = src.start_date,
+    dwh_update_date = now()
+WHEN NOT MATCHED THEN INSERT (
+    product_id, product_number, product_name, category_id, category,
+    subcategory, maintenance, cost, product_line, start_date
+) VALUES (
+    src.product_id, src.product_number, src.product_name, src.category_id, src.category,
+    src.subcategory, src.maintenance, src.cost, src.product_line, src.start_date
+);

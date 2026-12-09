@@ -35,3 +35,15 @@ SELECT COUNT(*) AS conflicts
 FROM silver.crm_cust_info ci
 JOIN silver.erp_cust_az12 ca ON ci.cst_key = ca.cid
 WHERE ci.cst_gndr != 'n/a' AND ca.gen != 'n/a' AND ci.cst_gndr != ca.gen;
+
+-- ============ gold.dim_products ============
+
+-- Completeness: silver-dəki cari məhsulların sayı ilə eyni olmalıdır
+SELECT (SELECT COUNT(*) FROM silver.crm_prd_info WHERE prd_end_dt IS NULL) AS silver_current,
+       (SELECT COUNT(*) FROM gold.dim_products)                             AS gold_rows;
+
+-- Kateqoriyalar (nəticə: Accessories, Bikes, Clothing, Components, n/a)
+SELECT DISTINCT category FROM gold.dim_products ORDER BY category;
+
+-- Kateqoriyasız məhsullar (məlumat üçün: gözlənti 7, hamısı pedal)
+SELECT product_number, product_name FROM gold.dim_products WHERE category = 'n/a';

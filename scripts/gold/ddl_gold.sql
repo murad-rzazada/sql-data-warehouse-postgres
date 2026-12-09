@@ -31,3 +31,23 @@ CREATE TABLE gold.dim_customers (
     dwh_create_date   TIMESTAMPTZ DEFAULT now(),   -- sətir ilk dəfə nə vaxt əlavə olunub
     dwh_update_date   TIMESTAMPTZ                  -- sonuncu dəfə nə vaxt yenilənib
 );
+
+-- ============ gold.dim_products ============
+DROP VIEW  IF EXISTS gold.dim_products;
+DROP TABLE IF EXISTS gold.dim_products;
+
+CREATE TABLE gold.dim_products (
+    product_key       INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,   -- surrogate key
+    product_id        INT,                                            -- version id (changes)
+    product_number    VARCHAR(50) NOT NULL UNIQUE,                    -- business key
+    product_name      VARCHAR(50),
+    category_id       VARCHAR(50),
+    category          VARCHAR(50),
+    subcategory       VARCHAR(50),
+    maintenance       VARCHAR(50),
+    cost              INT,
+    product_line      VARCHAR(50),
+    start_date        DATE,
+    dwh_create_date   TIMESTAMPTZ DEFAULT now(),
+    dwh_update_date   TIMESTAMPTZ
+);
