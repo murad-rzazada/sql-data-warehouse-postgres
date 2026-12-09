@@ -11,6 +11,8 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 Star schema: `fact_sales` + `dim_customers`, `dim_products` (1:N, physical FK constraints).
 ![Data Model](docs/data_model.png)
 
+Column descriptions: [Data Catalog](docs/data_catalog.md)
+
 ## Data Flow
 ![Data Flow](docs/data_flow.png)
 
