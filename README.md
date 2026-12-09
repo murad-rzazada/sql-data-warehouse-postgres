@@ -7,6 +7,10 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 ## Architecture
 ![Data Architecture](docs/data_architecture.png)
 
+## Data model (gold)
+Star schema: `fact_sales` + `dim_customers`, `dim_products` (1:N, physical FK constraints).
+![Data Model](docs/data_model.png)
+
 ## Data Flow
 ![Data Flow](docs/data_flow.png)
 
