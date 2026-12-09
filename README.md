@@ -43,3 +43,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 
 ## Status
 ✅ Bronze, silver and gold layers complete. Planned: SCD2 for customers, `dim_date`.
+
+## License & credits
+Released under the [MIT License](LICENSE).
+Based on the [SQL Data Warehouse Project](https://github.com/DataWithBaraa/sql-data-warehouse-project) by Baraa Khatib Salkini (MIT); the source datasets are from that project.
