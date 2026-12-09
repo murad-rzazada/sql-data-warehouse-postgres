@@ -43,6 +43,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 
 ## Status
 ✅ Bronze, silver and gold layers complete. Planned: SCD2 for customers, `dim_date`.
+Validated against the original SQL Server output: row counts, totals and date ranges match 1:1 (`tests/reconciliation_baraa.sql`).
 
 ## About me
 **Murad Rzazada** – BI developer (SQL, Oracle) moving into data engineering.
