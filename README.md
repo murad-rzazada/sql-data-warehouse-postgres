@@ -42,10 +42,12 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 
 ## Status
 - ✅ Bronze, silver and gold layers complete.
-- ✅ Hybrid SCD on `dim_customers`: SCD2 for `country`, `marital_status`, SCD1 for the rest (`tests/test_scd2.sql`).
 - ✅ Validated against the original SQL Server output: row counts, totals and date ranges match 1:1 (`tests/reconciliation_baraa.sql`).
-- 🔜 Planned: `dim_date`, late-arriving data, quarantine.
-
+- ✅ Hybrid SCD on `dim_customers`: SCD2 for `country`, `marital_status`, SCD1 for the rest (`tests/test_scd2.sql`).
+- ✅ Late-arriving customers: inferred members, filled in place when the customer arrives (`tests/test_late_arriving.sql`).
+- ✅ Data quality journal `silver.dq_issues`: rejected (quarantine) and repaired rows with the original bronze row as JSON; reconciliation bronze = silver + rejected.
+- 🔜 Planned: Guest member (`-1`) for anonymous sales + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
+- 
 ## About me
 **Murad Rzazada** – BI developer (SQL, Oracle) moving into data engineering.
 Building end-to-end data pipelines with Python, PostgreSQL and cloud tools.

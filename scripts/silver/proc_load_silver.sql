@@ -9,6 +9,12 @@ Script Purpose:
         - TRUNCATE the silver table.
         - INSERT cleansed and standardized data from bronze.
     Logs every step with RAISE NOTICE: rows loaded and load duration.
+    Data quality: before each load, rows that are REJECTED (not loaded) or
+    REPAIRED (loaded with a corrected value) are written to silver.dq_issues
+    with the original bronze row as JSON. The journal is append-only
+    (one load = one load_ts) and keeps 90 days.
+    Missing optional attributes standardized to 'n/a' (gender, marital status,
+    product line) are business-normal and are not logged.
 
 Parameters:
     None. This stored procedure does not accept any parameters
@@ -31,6 +37,8 @@ DECLARE
     start_time        TIMESTAMPTZ;
     batch_start_time  TIMESTAMPTZ;
     rows_loaded       BIGINT;
+    dq_rejected       BIGINT;
+    dq_repaired       BIGINT;
 BEGIN
     batch_start_time := clock_timestamp();   -- clock_timestamp(): real time, NOT now()
 
@@ -44,6 +52,36 @@ BEGIN
 
     -- ============ crm_cust_info ============
     start_time := clock_timestamp();
+    -- DQ: log rejected / repaired rows of bronze.crm_cust_info (append-only journal)
+    INSERT INTO silver.dq_issues
+        (load_ts, source_table, rule_name, action, severity, record_key, record_data, details)
+    -- rule 1: no business key -> row cannot be loaded
+    SELECT batch_start_time, 'bronze.crm_cust_info', 'cst_id_is_null',
+           'REJECTED', 'ERROR', b.cst_key, to_jsonb(b),
+           'customer without cst_id'
+    FROM bronze.crm_cust_info b
+    WHERE b.cst_id IS NULL
+    UNION ALL
+    -- rule 2: older duplicates of the same customer (expected CRM behaviour)
+    SELECT batch_start_time, 'bronze.crm_cust_info', 'duplicate_older_version',
+           'REJECTED', 'INFO', d.cst_id::TEXT, d.row_data,
+           'older duplicate; kept the row created on ' || d.kept_create_date
+    FROM (
+        SELECT b.cst_id, to_jsonb(b) AS row_data,
+               ROW_NUMBER() OVER (PARTITION BY b.cst_id ORDER BY b.cst_create_date DESC) AS flag_last,
+               MAX(b.cst_create_date) OVER (PARTITION BY b.cst_id)                      AS kept_create_date
+        FROM bronze.crm_cust_info b
+        WHERE b.cst_id IS NOT NULL
+    ) d
+    WHERE d.flag_last > 1;
+
+    SELECT COUNT(*) FILTER (WHERE action = 'REJECTED'),
+           COUNT(*) FILTER (WHERE action = 'REPAIRED')
+    INTO dq_rejected, dq_repaired
+    FROM silver.dq_issues
+    WHERE load_ts = batch_start_time AND source_table = 'bronze.crm_cust_info';
+    RAISE NOTICE '>> DQ: rejected %, repaired %', dq_rejected, dq_repaired;
+
     RAISE NOTICE '>> Truncating Table: silver.crm_cust_info';
     TRUNCATE TABLE silver.crm_cust_info;
 
@@ -81,6 +119,22 @@ BEGIN
 
     -- ============ crm_prd_info ============
     start_time := clock_timestamp();
+    -- DQ: log rejected / repaired rows of bronze.crm_prd_info (append-only journal)
+    INSERT INTO silver.dq_issues
+        (load_ts, source_table, rule_name, action, severity, record_key, record_data, details)
+    SELECT batch_start_time, 'bronze.crm_prd_info', 'prd_cost_is_null',
+           'REPAIRED', 'WARNING', b.prd_key, to_jsonb(b),
+           'cost missing -> 0'
+    FROM bronze.crm_prd_info b
+    WHERE b.prd_cost IS NULL;
+
+    SELECT COUNT(*) FILTER (WHERE action = 'REJECTED'),
+           COUNT(*) FILTER (WHERE action = 'REPAIRED')
+    INTO dq_rejected, dq_repaired
+    FROM silver.dq_issues
+    WHERE load_ts = batch_start_time AND source_table = 'bronze.crm_prd_info';
+    RAISE NOTICE '>> DQ: rejected %, repaired %', dq_rejected, dq_repaired;
+
     RAISE NOTICE '>> Truncating Table: silver.crm_prd_info';
     TRUNCATE TABLE silver.crm_prd_info;
 
@@ -113,6 +167,48 @@ BEGIN
 
     -- ============ crm_sales_details ============
     start_time := clock_timestamp();
+    -- DQ: log rejected / repaired rows of bronze.crm_sales_details (append-only journal)
+    INSERT INTO silver.dq_issues
+        (load_ts, source_table, rule_name, action, severity, record_key, record_data, details)
+    SELECT batch_start_time, 'bronze.crm_sales_details', 'order_date_invalid',
+           'REPAIRED', 'WARNING', b.sls_ord_num || '/' || b.sls_prd_key, to_jsonb(b),
+           'order date ' || COALESCE(b.sls_order_dt::TEXT, 'NULL') || ' is not YYYYMMDD -> NULL'
+    FROM bronze.crm_sales_details b
+    WHERE b.sls_order_dt = 0 OR LENGTH(b.sls_order_dt::TEXT) != 8
+    UNION ALL
+    SELECT batch_start_time, 'bronze.crm_sales_details', 'ship_date_invalid',
+           'REPAIRED', 'WARNING', b.sls_ord_num || '/' || b.sls_prd_key, to_jsonb(b),
+           'ship date ' || COALESCE(b.sls_ship_dt::TEXT, 'NULL') || ' is not YYYYMMDD -> NULL'
+    FROM bronze.crm_sales_details b
+    WHERE b.sls_ship_dt = 0 OR LENGTH(b.sls_ship_dt::TEXT) != 8
+    UNION ALL
+    SELECT batch_start_time, 'bronze.crm_sales_details', 'due_date_invalid',
+           'REPAIRED', 'WARNING', b.sls_ord_num || '/' || b.sls_prd_key, to_jsonb(b),
+           'due date ' || COALESCE(b.sls_due_dt::TEXT, 'NULL') || ' is not YYYYMMDD -> NULL'
+    FROM bronze.crm_sales_details b
+    WHERE b.sls_due_dt = 0 OR LENGTH(b.sls_due_dt::TEXT) != 8
+    UNION ALL
+    SELECT batch_start_time, 'bronze.crm_sales_details', 'sales_inconsistent',
+           'REPAIRED', 'WARNING', b.sls_ord_num || '/' || b.sls_prd_key, to_jsonb(b),
+           'sales ' || COALESCE(b.sls_sales::TEXT, 'NULL')
+               || ' -> quantity x |price| = ' || COALESCE((b.sls_quantity * ABS(b.sls_price))::TEXT, 'NULL')
+    FROM bronze.crm_sales_details b
+    WHERE b.sls_sales IS NULL OR b.sls_sales <= 0
+       OR b.sls_sales != b.sls_quantity * ABS(b.sls_price)
+    UNION ALL
+    SELECT batch_start_time, 'bronze.crm_sales_details', 'price_invalid',
+           'REPAIRED', 'WARNING', b.sls_ord_num || '/' || b.sls_prd_key, to_jsonb(b),
+           'price ' || COALESCE(b.sls_price::TEXT, 'NULL') || ' -> sales / quantity'
+    FROM bronze.crm_sales_details b
+    WHERE b.sls_price IS NULL OR b.sls_price <= 0;
+
+    SELECT COUNT(*) FILTER (WHERE action = 'REJECTED'),
+           COUNT(*) FILTER (WHERE action = 'REPAIRED')
+    INTO dq_rejected, dq_repaired
+    FROM silver.dq_issues
+    WHERE load_ts = batch_start_time AND source_table = 'bronze.crm_sales_details';
+    RAISE NOTICE '>> DQ: rejected %, repaired %', dq_rejected, dq_repaired;
+
     RAISE NOTICE '>> Truncating Table: silver.crm_sales_details';
     TRUNCATE TABLE silver.crm_sales_details;
 
@@ -158,6 +254,22 @@ BEGIN
 
     -- ============ erp_cust_az12 ============
     start_time := clock_timestamp();
+    -- DQ: log rejected / repaired rows of bronze.erp_cust_az12 (append-only journal)
+    INSERT INTO silver.dq_issues
+        (load_ts, source_table, rule_name, action, severity, record_key, record_data, details)
+    SELECT batch_start_time, 'bronze.erp_cust_az12', 'birthdate_in_future',
+           'REPAIRED', 'WARNING', b.cid, to_jsonb(b),
+           'birthdate ' || b.bdate || ' is in the future -> NULL'
+    FROM bronze.erp_cust_az12 b
+    WHERE b.bdate > CURRENT_DATE;
+
+    SELECT COUNT(*) FILTER (WHERE action = 'REJECTED'),
+           COUNT(*) FILTER (WHERE action = 'REPAIRED')
+    INTO dq_rejected, dq_repaired
+    FROM silver.dq_issues
+    WHERE load_ts = batch_start_time AND source_table = 'bronze.erp_cust_az12';
+    RAISE NOTICE '>> DQ: rejected %, repaired %', dq_rejected, dq_repaired;
+
     RAISE NOTICE '>> Truncating Table: silver.erp_cust_az12';
     TRUNCATE TABLE silver.erp_cust_az12;
 
@@ -216,6 +328,17 @@ BEGIN
     RAISE NOTICE '>> Rows: %, Load Duration: % seconds', rows_loaded,
         ROUND(EXTRACT(EPOCH FROM clock_timestamp() - start_time)::NUMERIC, 2);
     RAISE NOTICE '>> -------------';
+
+    -- ============ DQ journal retention ============
+    DELETE FROM silver.dq_issues
+    WHERE load_ts < now() - INTERVAL '90 days';
+
+    SELECT COUNT(*) FILTER (WHERE action = 'REJECTED'),
+           COUNT(*) FILTER (WHERE action = 'REPAIRED')
+    INTO dq_rejected, dq_repaired
+    FROM silver.dq_issues
+    WHERE load_ts = batch_start_time;
+    RAISE NOTICE '>> DQ total: rejected %, repaired % (see silver.dq_issues)', dq_rejected, dq_repaired;
 
     RAISE NOTICE '================================================';
     RAISE NOTICE 'Loading Silver Layer is Completed';

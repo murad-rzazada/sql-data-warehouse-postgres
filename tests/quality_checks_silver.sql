@@ -130,3 +130,65 @@ UNION ALL
 SELECT 'erp_px_cat_g1v2',
        (SELECT COUNT(*) FROM bronze.erp_px_cat_g1v2),
        (SELECT COUNT(*) FROM silver.erp_px_cat_g1v2);
+
+-- ============ DQ journal (silver.dq_issues) ============
+-- (append this block to tests/quality_checks_silver.sql)
+
+-- Summary of the LAST load by rule (informational)
+SELECT source_table, rule_name, action, severity, COUNT(*) AS rows_affected
+FROM silver.dq_issues
+WHERE load_ts = (SELECT MAX(load_ts) FROM silver.dq_issues)
+GROUP BY source_table, rule_name, action, severity
+ORDER BY source_table, action, rule_name;
+
+-- Reconciliation: bronze = silver + rejected (expected: difference = 0 on every row)
+WITH last AS (SELECT MAX(load_ts) AS ts FROM silver.dq_issues),
+rejected AS (
+    SELECT source_table, COUNT(*) AS n
+    FROM silver.dq_issues, last
+    WHERE load_ts = last.ts AND action = 'REJECTED'
+    GROUP BY source_table
+)
+SELECT t.source_table, t.bronze_rows, t.silver_rows,
+       COALESCE(r.n, 0)                                 AS rejected_rows,
+       t.bronze_rows - t.silver_rows - COALESCE(r.n, 0) AS difference
+FROM (
+    SELECT 'bronze.crm_cust_info' AS source_table,
+           (SELECT COUNT(*) FROM bronze.crm_cust_info)     AS bronze_rows,
+           (SELECT COUNT(*) FROM silver.crm_cust_info)     AS silver_rows
+    UNION ALL
+    SELECT 'bronze.crm_prd_info',
+           (SELECT COUNT(*) FROM bronze.crm_prd_info),
+           (SELECT COUNT(*) FROM silver.crm_prd_info)
+    UNION ALL
+    SELECT 'bronze.crm_sales_details',
+           (SELECT COUNT(*) FROM bronze.crm_sales_details),
+           (SELECT COUNT(*) FROM silver.crm_sales_details)
+    UNION ALL
+    SELECT 'bronze.erp_cust_az12',
+           (SELECT COUNT(*) FROM bronze.erp_cust_az12),
+           (SELECT COUNT(*) FROM silver.erp_cust_az12)
+    UNION ALL
+    SELECT 'bronze.erp_loc_a101',
+           (SELECT COUNT(*) FROM bronze.erp_loc_a101),
+           (SELECT COUNT(*) FROM silver.erp_loc_a101)
+    UNION ALL
+    SELECT 'bronze.erp_px_cat_g1v2',
+           (SELECT COUNT(*) FROM bronze.erp_px_cat_g1v2),
+           (SELECT COUNT(*) FROM silver.erp_px_cat_g1v2)
+) t
+LEFT JOIN rejected r ON r.source_table = t.source_table
+ORDER BY t.source_table;
+
+-- Trend: issues per load (informational; a sudden jump = source problem)
+SELECT load_ts, action, COUNT(*) AS issues
+FROM silver.dq_issues
+GROUP BY load_ts, action
+ORDER BY load_ts DESC, action
+LIMIT 20;
+
+-- Example: why is a customer missing from silver? (replace the key)
+-- SELECT rule_name, action, details, record_data
+-- FROM silver.dq_issues
+-- WHERE source_table = 'bronze.crm_cust_info' AND record_key = '29466'
+-- ORDER BY load_ts DESC;

@@ -77,3 +77,23 @@ CREATE TABLE silver.erp_px_cat_g1v2 (
     maintenance         VARCHAR(50),
     dwh_create_date     TIMESTAMPTZ DEFAULT now()
 );
+
+-- ============ silver.dq_issues (DQ journal / quarantine) ============
+-- Append-only journal of data quality decisions made by silver.load_silver():
+--   REJECTED -> the bronze row is NOT in silver (quarantine)
+--   REPAIRED -> the bronze row is in silver, but a value was corrected
+-- record_data keeps the ORIGINAL bronze row as JSON.
+-- NOT dropped on re-run (CREATE ... IF NOT EXISTS): the history must survive.
+CREATE TABLE IF NOT EXISTS silver.dq_issues (
+    issue_id      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    load_ts       TIMESTAMPTZ  NOT NULL,              -- one load = one load_ts
+    source_table  VARCHAR(100) NOT NULL,
+    rule_name     VARCHAR(100) NOT NULL,
+    action        VARCHAR(10)  NOT NULL CHECK (action   IN ('REJECTED', 'REPAIRED')),
+    severity      VARCHAR(10)  NOT NULL CHECK (severity IN ('ERROR', 'WARNING', 'INFO')),
+    record_key    VARCHAR(200),                       -- business key of the bronze row
+    record_data   JSONB,                              -- original bronze row
+    details       TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_dq_issues_load_ts ON silver.dq_issues (load_ts);
