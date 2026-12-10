@@ -4,7 +4,9 @@ Stored Procedure: Load Gold Layer (Silver -> Gold)
 ===============================================================================
 Purpose:
     Builds the star schema in the 'gold' schema:
-      - gold.dim_customers : SCD1 MERGE (customer_id = business key)
+      - gold.dim_customers : hybrid SCD (customer_id = business key)
+                             SCD2 for country, marital_status (history kept);
+                             SCD1 for the other attributes (overwritten)
       - gold.dim_products  : SCD1 MERGE (product_number = business key, current products only)
       - gold.fact_sales    : full load (TRUNCATE + INSERT), surrogate key lookup
     Dimensions are loaded BEFORE the fact (the fact needs their keys).
@@ -29,54 +31,98 @@ BEGIN
     RAISE NOTICE '================================================';
 
     RAISE NOTICE '------------------------------------------------';
-    RAISE NOTICE 'Loading Dimensions (SCD1 MERGE)';
+    RAISE NOTICE 'Loading Dimensions';
     RAISE NOTICE '------------------------------------------------';
 
-    -- ============ gold.dim_customers ============
+    -- ============ gold.dim_customers (hybrid SCD1 + SCD2) ============
+    -- SCD2 (history): country, marital_status
+    -- SCD1 (overwrite in all versions): customer_number, first_name, last_name,
+    --                                   gender, birthdate, create_date
     start_time := clock_timestamp();
-    RAISE NOTICE '>> Merging Data Into: gold.dim_customers';
 
-    MERGE INTO gold.dim_customers AS tgt
-    USING (
-        SELECT
-            ci.cst_id             AS customer_id,
-            ci.cst_key            AS customer_number,
-            ci.cst_firstname      AS first_name,
-            ci.cst_lastname       AS last_name,
-            la.cntry              AS country,
-            ci.cst_marital_status AS marital_status,
-            CASE WHEN ci.cst_gndr != 'n/a' THEN ci.cst_gndr   -- CRM is the master for gender
-                 ELSE COALESCE(ca.gen, 'n/a')
-            END                   AS gender,
-            ca.bdate              AS birthdate,
-            ci.cst_create_date    AS create_date
-        FROM silver.crm_cust_info ci
-        LEFT JOIN silver.erp_cust_az12 ca ON ci.cst_key = ca.cid
-        LEFT JOIN silver.erp_loc_a101  la ON ci.cst_key = la.cid
-    ) AS src
-    ON tgt.customer_id = src.customer_id
-    WHEN MATCHED AND (tgt.customer_number, tgt.first_name, tgt.last_name, tgt.country,
-                      tgt.marital_status, tgt.gender, tgt.birthdate, tgt.create_date)
-          IS DISTINCT FROM
-                     (src.customer_number, src.first_name, src.last_name, src.country,
-                      src.marital_status, src.gender, src.birthdate, src.create_date)
-    THEN UPDATE SET
-        customer_number = src.customer_number,
+    -- Source: integrated customers from silver, read once into a temp table
+    DROP TABLE IF EXISTS tmp_customers;
+    CREATE TEMP TABLE tmp_customers ON COMMIT DROP AS
+    SELECT
+        ci.cst_id             AS customer_id,
+        ci.cst_key            AS customer_number,
+        ci.cst_firstname      AS first_name,
+        ci.cst_lastname       AS last_name,
+        la.cntry              AS country,
+        ci.cst_marital_status AS marital_status,
+        CASE WHEN ci.cst_gndr != 'n/a' THEN ci.cst_gndr   -- CRM is the master for gender
+             ELSE COALESCE(ca.gen, 'n/a')
+        END                   AS gender,
+        ca.bdate              AS birthdate,
+        ci.cst_create_date    AS create_date
+    FROM silver.crm_cust_info ci
+    LEFT JOIN silver.erp_cust_az12 ca ON ci.cst_key = ca.cid
+    LEFT JOIN silver.erp_loc_a101  la ON ci.cst_key = la.cid;
+
+    -- Step 1 (SCD1): corrections are applied to ALL versions of the customer
+    RAISE NOTICE '>> SCD1 Update: gold.dim_customers';
+    UPDATE gold.dim_customers AS tgt
+    SET customer_number = src.customer_number,
         first_name      = src.first_name,
         last_name       = src.last_name,
-        country         = src.country,
-        marital_status  = src.marital_status,
         gender          = src.gender,
         birthdate       = src.birthdate,
         create_date     = src.create_date,
         dwh_update_date = now()
-    WHEN NOT MATCHED THEN INSERT (
-        customer_id, customer_number, first_name, last_name, country,
-        marital_status, gender, birthdate, create_date
-    ) VALUES (
-        src.customer_id, src.customer_number, src.first_name, src.last_name, src.country,
-        src.marital_status, src.gender, src.birthdate, src.create_date
-    );
+    FROM tmp_customers AS src
+    WHERE tgt.customer_id = src.customer_id
+      AND (tgt.customer_number, tgt.first_name, tgt.last_name,
+           tgt.gender, tgt.birthdate, tgt.create_date)
+          IS DISTINCT FROM
+          (src.customer_number, src.first_name, src.last_name,
+           src.gender, src.birthdate, src.create_date);
+
+    GET DIAGNOSTICS rows_loaded = ROW_COUNT;
+    RAISE NOTICE '>> Updated Rows: %', rows_loaded;
+
+    -- Step 2 (SCD2): close the old version and open a new one in ONE MERGE.
+    -- Changed customers appear twice in the source:
+    --   a) with merge_key = customer_id -> matches the current version -> closes it
+    --   b) with merge_key = NULL        -> never matches               -> inserted as new version
+    RAISE NOTICE '>> SCD2 Merge: gold.dim_customers';
+    MERGE INTO gold.dim_customers AS tgt
+    USING (
+        SELECT src.customer_id AS merge_key, src.*
+        FROM tmp_customers AS src
+        UNION ALL
+        SELECT NULL, src.*
+        FROM tmp_customers AS src
+        JOIN gold.dim_customers AS cur
+          ON cur.customer_id = src.customer_id AND cur.is_current
+        WHERE (cur.country, cur.marital_status)
+              IS DISTINCT FROM (src.country, src.marital_status)
+          AND cur.valid_from < CURRENT_DATE          -- same-day change is handled below
+    ) AS src
+    ON tgt.customer_id = src.merge_key AND tgt.is_current
+    -- second change on the same day: update today's version, no new version
+    WHEN MATCHED AND tgt.valid_from = CURRENT_DATE
+                 AND (tgt.country, tgt.marital_status)
+                     IS DISTINCT FROM (src.country, src.marital_status) THEN
+        UPDATE SET country         = src.country,
+                   marital_status  = src.marital_status,
+                   dwh_update_date = now()
+    -- change: close the current version
+    WHEN MATCHED AND (tgt.country, tgt.marital_status)
+                     IS DISTINCT FROM (src.country, src.marital_status) THEN
+        UPDATE SET valid_to        = CURRENT_DATE - 1,
+                   is_current      = false,
+                   dwh_update_date = now()
+    -- new customer (first version) or new version of a changed customer
+    WHEN NOT MATCHED THEN
+        INSERT (customer_id, customer_number, first_name, last_name, country,
+                marital_status, gender, birthdate, create_date,
+                valid_from, valid_to, is_current)
+        VALUES (src.customer_id, src.customer_number, src.first_name, src.last_name, src.country,
+                src.marital_status, src.gender, src.birthdate, src.create_date,
+                CASE WHEN src.merge_key IS NULL THEN CURRENT_DATE   -- new version
+                     ELSE DATE '1900-01-01'                         -- first version covers all history
+                END,
+                DATE '9999-12-31', true);
 
     GET DIAGNOSTICS rows_loaded = ROW_COUNT;
     RAISE NOTICE '>> Changed Rows (insert + update): %, Load Duration: % seconds',
@@ -152,7 +198,7 @@ BEGIN
     SELECT
         sd.sls_ord_num,
         pr.product_key,        -- lookup: sls_prd_key -> product_key
-        cu.customer_key,       -- lookup: sls_cust_id -> customer_key
+        cu.customer_key,       -- lookup: sls_cust_id + order date -> customer_key (SCD2)
         sd.sls_order_dt,
         sd.sls_ship_dt,
         sd.sls_due_dt,
@@ -161,7 +207,10 @@ BEGIN
         sd.sls_price
     FROM silver.crm_sales_details sd
     LEFT JOIN gold.dim_products  pr ON sd.sls_prd_key = pr.product_number
-    LEFT JOIN gold.dim_customers cu ON sd.sls_cust_id = cu.customer_id;
+    LEFT JOIN gold.dim_customers cu
+           ON sd.sls_cust_id = cu.customer_id
+          -- SCD2: the version valid on the order date; orders without a date -> current version
+          AND COALESCE(sd.sls_order_dt, CURRENT_DATE) BETWEEN cu.valid_from AND cu.valid_to;
 
     GET DIAGNOSTICS rows_loaded = ROW_COUNT;
     RAISE NOTICE '>> Rows: %, Load Duration: % seconds',

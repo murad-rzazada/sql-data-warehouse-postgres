@@ -4,7 +4,8 @@ Quality Checks: Gold Layer
 ===============================================================================
 Purpose:
     Validates the star schema after loading: grain, completeness,
-    standardized values and referential integrity between facts and dimensions.
+    standardized values, SCD2 versions and referential integrity
+    between facts and dimensions.
     Surrogate key uniqueness is guaranteed by PRIMARY KEY / UNIQUE constraints.
 
 Usage:
@@ -21,11 +22,32 @@ FROM silver.crm_sales_details
 GROUP BY sls_ord_num, sls_prd_key
 HAVING COUNT(*) > 1;
 
--- ============ gold.dim_customers ============
+-- ============ gold.dim_customers (hybrid SCD) ============
 
--- Completeness: silver ilə eyni sayda müştəri
-SELECT (SELECT COUNT(*) FROM silver.crm_cust_info) AS silver_rows,
-       (SELECT COUNT(*) FROM gold.dim_customers)    AS gold_rows;
+-- Completeness: one CURRENT version per silver customer (expected: first two equal)
+SELECT (SELECT COUNT(*) FROM silver.crm_cust_info)                      AS silver_customers,
+       (SELECT COUNT(*) FROM gold.dim_customers WHERE is_current)        AS current_versions,
+       (SELECT COUNT(*) FROM gold.dim_customers)                         AS all_versions;
+
+-- Exactly one current version per customer (expected: no rows)
+SELECT customer_id, COUNT(*) AS current_versions
+FROM gold.dim_customers
+GROUP BY customer_id
+HAVING COUNT(*) FILTER (WHERE is_current) <> 1;
+
+-- Versions of a customer must not overlap (expected: no rows)
+SELECT customer_id, valid_from, valid_to, next_valid_from
+FROM (
+    SELECT customer_id, valid_from, valid_to,
+           LEAD(valid_from) OVER (PARTITION BY customer_id ORDER BY valid_from) AS next_valid_from
+    FROM gold.dim_customers
+) v
+WHERE next_valid_from <= valid_to;
+
+-- Current version is always open-ended (expected: no rows)
+SELECT customer_key, customer_id, valid_to
+FROM gold.dim_customers
+WHERE is_current AND valid_to <> DATE '9999-12-31';
 
 -- Cins dəyərləri (nəticə: Female, Male, n/a)
 SELECT DISTINCT gender FROM gold.dim_customers;
@@ -58,6 +80,13 @@ SELECT (SELECT COUNT(*) FROM silver.crm_sales_details) AS silver_rows,
 SELECT COUNT(*) FILTER (WHERE product_key  IS NULL) AS missing_product,
        COUNT(*) FILTER (WHERE customer_key IS NULL) AS missing_customer
 FROM gold.fact_sales;
+
+-- SCD2 lookup: every sale points to the customer version valid on its order date
+-- (orders without a date -> current version). Expected: no rows.
+SELECT f.order_number, f.order_date, c.valid_from, c.valid_to
+FROM gold.fact_sales f
+JOIN gold.dim_customers c ON f.customer_key = c.customer_key
+WHERE COALESCE(f.order_date, CURRENT_DATE) NOT BETWEEN c.valid_from AND c.valid_to;
 
 -- Baraa-nın yoxlaması: model tam bağlıdırmı (gözlənilən: boş nəticə)
 SELECT f.*

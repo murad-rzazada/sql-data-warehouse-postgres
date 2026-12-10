@@ -27,23 +27,24 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 
 ## Project structure
 - `datasets/` – source CSV files (CRM, ERP)
-- `docs/` – architecture and data model diagrams
+- `docs/` – architecture and data model diagrams, data catalog
 - `scripts/` – SQL scripts (bronze, silver, gold)
-- `tests/` – data quality checks
+- `tests/` – data quality checks, SCD2 test, reconciliation
+- `run_pipeline.py` – runs the full pipeline (bronze → silver → gold)
 
-
-## Status
 ## How to run
 1. Create the database and schemas: `scripts/init_database.sql`
 2. Create tables: `scripts/bronze/ddl_bronze.sql`, `scripts/silver/ddl_silver.sql`, `scripts/gold/ddl_gold.sql`
 3. Create procedures: `scripts/silver/proc_load_silver.sql`, `scripts/gold/proc_load_gold.sql`
 4. Add `NEON_DWH_DSN` to `.env`, then run the full pipeline:
    `python run_pipeline.py` (bronze → silver → gold)
-5. Validate: `tests/quality_checks_silver.sql`, `tests/quality_checks_gold.sql`
+5. Validate: `tests/quality_checks_silver.sql`, `tests/quality_checks_gold.sql`, `tests/test_scd2.sql`
 
 ## Status
-✅ Bronze, silver and gold layers complete. Planned: SCD2 for customers, `dim_date`.
-Validated against the original SQL Server output: row counts, totals and date ranges match 1:1 (`tests/reconciliation_baraa.sql`).
+- ✅ Bronze, silver and gold layers complete.
+- ✅ Hybrid SCD on `dim_customers`: SCD2 for `country`, `marital_status`, SCD1 for the rest (`tests/test_scd2.sql`).
+- ✅ Validated against the original SQL Server output: row counts, totals and date ranges match 1:1 (`tests/reconciliation_baraa.sql`).
+- 🔜 Planned: `dim_date`, late-arriving data, quarantine.
 
 ## About me
 **Murad Rzazada** – BI developer (SQL, Oracle) moving into data engineering.
