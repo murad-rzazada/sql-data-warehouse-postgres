@@ -22,12 +22,23 @@ FROM silver.crm_sales_details
 GROUP BY sls_ord_num, sls_prd_key
 HAVING COUNT(*) > 1;
 
--- ============ gold.dim_customers (hybrid SCD) ============
+-- ============ gold.dim_customers (hybrid SCD, inferred members) ============
 
--- Completeness: one CURRENT version per silver customer (expected: first two equal)
-SELECT (SELECT COUNT(*) FROM silver.crm_cust_info)                      AS silver_customers,
-       (SELECT COUNT(*) FROM gold.dim_customers WHERE is_current)        AS current_versions,
-       (SELECT COUNT(*) FROM gold.dim_customers)                         AS all_versions;
+-- Completeness: one CURRENT real (not inferred) version per silver customer
+-- (expected: first two equal)
+SELECT (SELECT COUNT(*) FROM silver.crm_cust_info)                                   AS silver_customers,
+       (SELECT COUNT(*) FROM gold.dim_customers WHERE is_current AND NOT is_inferred) AS current_versions,
+       (SELECT COUNT(*) FROM gold.dim_customers WHERE is_inferred)                    AS inferred_members,
+       (SELECT COUNT(*) FROM gold.dim_customers)                                      AS all_versions;
+
+-- Monitoring: inferred members still waiting for their CRM record (informational).
+-- Old ones point to a source problem (wrong customer ID in sales, missing CRM record).
+SELECT customer_key, customer_id,
+       dwh_create_date::DATE                    AS created_on,
+       CURRENT_DATE - dwh_create_date::DATE     AS days_waiting
+FROM gold.dim_customers
+WHERE is_inferred
+ORDER BY days_waiting DESC;
 
 -- Exactly one current version per customer (expected: no rows)
 SELECT customer_id, COUNT(*) AS current_versions

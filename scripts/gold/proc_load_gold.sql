@@ -7,6 +7,8 @@ Purpose:
       - gold.dim_customers : hybrid SCD (customer_id = business key)
                              SCD2 for country, marital_status (history kept);
                              SCD1 for the other attributes (overwritten)
+                             inferred members for customers that appear in sales
+                             before they appear in the CRM (late-arriving dimension)
       - gold.dim_products  : SCD1 MERGE (product_number = business key, current products only)
       - gold.fact_sales    : full load (TRUNCATE + INSERT), surrogate key lookup
     Dimensions are loaded BEFORE the fact (the fact needs their keys).
@@ -97,8 +99,16 @@ BEGIN
         WHERE (cur.country, cur.marital_status)
               IS DISTINCT FROM (src.country, src.marital_status)
           AND cur.valid_from < CURRENT_DATE          -- same-day change is handled below
+          AND NOT cur.is_inferred                    -- inferred rows are filled in place, no new version
     ) AS src
     ON tgt.customer_id = src.merge_key AND tgt.is_current
+    -- late-arriving customer finally arrived: fill the placeholder IN PLACE
+    -- (same key, no new version: the customer never lived in country 'n/a')
+    WHEN MATCHED AND tgt.is_inferred THEN
+        UPDATE SET country         = src.country,
+                   marital_status  = src.marital_status,
+                   is_inferred     = false,
+                   dwh_update_date = now()
     -- second change on the same day: update today's version, no new version
     WHEN MATCHED AND tgt.valid_from = CURRENT_DATE
                  AND (tgt.country, tgt.marital_status)
@@ -177,6 +187,32 @@ BEGIN
 
     GET DIAGNOSTICS rows_loaded = ROW_COUNT;
     RAISE NOTICE '>> Changed Rows (insert + update): %, Load Duration: % seconds',
+        rows_loaded, ROUND(EXTRACT(EPOCH FROM clock_timestamp() - start_time)::NUMERIC, 2);
+    RAISE NOTICE '>> -------------';
+
+    -- ============ Inferred members (late-arriving customers) ============
+    -- Sales can reference a customer that is not in the CRM yet.
+    -- Create a placeholder row so the sale gets a real key instead of NULL.
+    -- It is filled in place by the SCD2 MERGE when the customer arrives.
+    start_time := clock_timestamp();
+    RAISE NOTICE '>> Inserting Inferred Members: gold.dim_customers';
+    INSERT INTO gold.dim_customers (
+        customer_id, customer_number, first_name, last_name, country,
+        marital_status, gender, birthdate, create_date,
+        valid_from, valid_to, is_current, is_inferred
+    )
+    SELECT DISTINCT
+        sd.sls_cust_id, 'n/a', 'n/a', 'n/a', 'n/a',
+        'n/a', 'n/a', NULL::DATE, NULL::DATE,     -- typed NULLs (DISTINCT needs a type)
+        DATE '1900-01-01', DATE '9999-12-31', true, true
+    FROM silver.crm_sales_details sd
+    WHERE sd.sls_cust_id IS NOT NULL             -- anonymous sales: planned Guest member (-1)
+      AND NOT EXISTS (SELECT 1
+                      FROM gold.dim_customers c
+                      WHERE c.customer_id = sd.sls_cust_id);
+
+    GET DIAGNOSTICS rows_loaded = ROW_COUNT;
+    RAISE NOTICE '>> Inferred Members: %, Load Duration: % seconds',
         rows_loaded, ROUND(EXTRACT(EPOCH FROM clock_timestamp() - start_time)::NUMERIC, 2);
     RAISE NOTICE '>> -------------';
 
