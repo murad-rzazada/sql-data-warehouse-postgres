@@ -8,7 +8,7 @@ enabling analytical reporting and informed decision-making.
 - **Data sources:** two source systems (ERP, CRM) provided as CSV files.
 - **Data quality:** cleanse and resolve data quality issues prior to analysis.
 - **Integration:** combine both sources into a single, user-friendly data model designed for analytical queries.
-- **Scope:** latest dataset only; historization is not required (SCD1).
+- **Scope:** the original project requires the latest dataset only (SCD1). This project adds history where it matters: hybrid SCD2 on customers.
 - **Documentation:** clear documentation of the data model for business stakeholders and analytics teams.
 
 ## Adaptations from the original project
@@ -16,7 +16,10 @@ enabling analytical reporting and informed decision-making.
 |---|---|---|
 | SQL Server | PostgreSQL (Neon) | Target stack |
 | `BULK INSERT` | Python + `COPY` | Cloud database cannot read local files |
-| No historization | SCD1, plus SCD2 as an extension | Learning goal |
+| No historization | Hybrid SCD: SCD2 for `country`, `marital_status`, SCD1 for the rest | Correct historical reporting |
+| Gold as views | Gold as tables (IDENTITY surrogate keys, FK + grain constraints) | Stable keys, enforced integrity |
+| Silent cleansing | DQ journal `silver.dq_issues` (rejected / repaired rows) | Traceability, reconciliation |
+| — | Inferred members for late-arriving customers | No sale without a customer key |
 
-## Analytics (part 2)
-Customer behavior, product performance, sales trends.
+## Out of scope
+The exploratory / advanced analytics part of the original course (EDA, reports) is not included in this repository.

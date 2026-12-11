@@ -8,7 +8,7 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 ![Data Architecture](docs/data_architecture.png)
 
 ## Data model (gold)
-Star schema: `fact_sales` + `dim_customers`, `dim_products` (1:N, physical FK constraints).
+Star schema: `fact_sales` + `dim_customers`, `dim_products` (1:N, physical FK constraints); hybrid SCD2 on `dim_customers`.
 ![Data Model](docs/data_model.png)
 
 Column descriptions: [Data Catalog](docs/data_catalog.md)
@@ -33,12 +33,16 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - `run_pipeline.py` – runs the full pipeline (bronze → silver → gold)
 
 ## How to run
+0. Python 3.11+: `python -m venv .venv`, activate it, then `pip install -r requirements.txt`
 1. Create the database and schemas: `scripts/init_database.sql`
 2. Create tables: `scripts/bronze/ddl_bronze.sql`, `scripts/silver/ddl_silver.sql`, `scripts/gold/ddl_gold.sql`
 3. Create procedures: `scripts/silver/proc_load_silver.sql`, `scripts/gold/proc_load_gold.sql`
 4. Add `NEON_DWH_DSN` to `.env`, then run the full pipeline:
    `python run_pipeline.py` (bronze → silver → gold)
-5. Validate: `tests/quality_checks_silver.sql`, `tests/quality_checks_gold.sql`, `tests/test_scd2.sql`
+5. Validate: `tests/quality_checks_silver.sql`, `tests/quality_checks_gold.sql`, `tests/reconciliation_baraa.sql`
+6. Scenario tests (run inside `BEGIN … ROLLBACK`, data stays unchanged): `tests/test_scd2.sql`, `tests/test_late_arriving.sql`
+
+`scripts/*/migrate_*.sql` are one-time upgrades for an existing installation; a fresh install via the DDL scripts already includes them.
 
 ## Status
 - ✅ Bronze, silver and gold layers complete.
@@ -47,7 +51,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ Late-arriving customers: inferred members, filled in place when the customer arrives (`tests/test_late_arriving.sql`).
 - ✅ Data quality journal `silver.dq_issues`: rejected (quarantine) and repaired rows with the original bronze row as JSON; reconciliation bronze = silver + rejected.
 - 🔜 Planned: Guest member (`-1`) for anonymous sales + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
-- 
+
 ## About me
 **Murad Rzazada** – BI developer (SQL, Oracle) moving into data engineering.
 Building end-to-end data pipelines with Python, PostgreSQL and cloud tools.

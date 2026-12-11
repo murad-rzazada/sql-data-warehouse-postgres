@@ -32,4 +32,20 @@
 ## Procedures
 | Type | Pattern | Example |
 |---|---|---|
-| ETL load | `load_<layer>` | `bronze.load_bronze`, `silver.load_silver` |
+| ETL load | `load_<layer>` | `silver.load_silver`, `gold.load_gold` (bronze: Python `load_bronze.py`) |
+
+## Technical columns (SCD2)
+| Column | Meaning |
+|---|---|
+| `valid_from`, `valid_to` | Validity period of a dimension version (`9999-12-31` = open) |
+| `is_current` | Latest version of the business key |
+| `is_inferred` | Placeholder for a late-arriving member |
+
+## Files
+| Type | Pattern | Example |
+|---|---|---|
+| DDL | `ddl_<layer>.sql` | `ddl_gold.sql` |
+| Load procedure | `proc_load_<layer>.sql` | `proc_load_silver.sql` |
+| One-time migration | `migrate_<change>.sql` | `migrate_add_is_inferred.sql` |
+| Quality checks | `quality_checks_<layer>.sql` | `quality_checks_gold.sql` |
+| Scenario test | `test_<scenario>.sql` | `test_scd2.sql` |
