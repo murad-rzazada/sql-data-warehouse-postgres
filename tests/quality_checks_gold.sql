@@ -60,10 +60,10 @@ SELECT customer_key, customer_id, valid_to
 FROM gold.dim_customers
 WHERE is_current AND valid_to <> DATE '9999-12-31';
 
--- Cins dəyərləri (nəticə: Female, Male, n/a)
+-- Gender values (expected: Female, Male, n/a)
 SELECT DISTINCT gender FROM gold.dim_customers;
 
--- Inteqrasiya statistikası (məlumat üçün): CRM və ERP neçə müştəridə fərqlidir?
+-- Integration statistics (informational): for how many customers do CRM and ERP gender differ?
 SELECT COUNT(*) AS conflicts
 FROM silver.crm_cust_info ci
 JOIN silver.erp_cust_az12 ca ON ci.cst_key = ca.cid
@@ -71,23 +71,23 @@ WHERE ci.cst_gndr != 'n/a' AND ca.gen != 'n/a' AND ci.cst_gndr != ca.gen;
 
 -- ============ gold.dim_products ============
 
--- Completeness: silver-dəki cari məhsulların sayı ilə eyni olmalıdır
+-- Completeness: must equal the number of current products in silver
 SELECT (SELECT COUNT(*) FROM silver.crm_prd_info WHERE prd_end_dt IS NULL) AS silver_current,
        (SELECT COUNT(*) FROM gold.dim_products)                             AS gold_rows;
 
--- Kateqoriyalar (nəticə: Accessories, Bikes, Clothing, Components, n/a)
+-- Categories (expected: Accessories, Bikes, Clothing, Components, n/a)
 SELECT DISTINCT category FROM gold.dim_products ORDER BY category;
 
--- Kateqoriyasız məhsullar (məlumat üçün: gözlənti 7, hamısı pedal)
+-- Products without a category (informational: expected 7, all pedals)
 SELECT product_number, product_name FROM gold.dim_products WHERE category = 'n/a';
 
 -- ============ gold.fact_sales ============
 
--- Completeness: silver ilə eyni sayda sətir (gözlənilən: 60398 = 60398)
+-- Completeness: same number of rows as silver (expected: 60398 = 60398)
 SELECT (SELECT COUNT(*) FROM silver.crm_sales_details) AS silver_rows,
        (SELECT COUNT(*) FROM gold.fact_sales)          AS gold_rows;
 
--- Lookup alınmayan açarlar (gözlənilən: 0, 0)
+-- Failed key lookups (expected: 0, 0)
 SELECT COUNT(*) FILTER (WHERE product_key  IS NULL) AS missing_product,
        COUNT(*) FILTER (WHERE customer_key IS NULL) AS missing_customer
 FROM gold.fact_sales;
@@ -99,20 +99,20 @@ FROM gold.fact_sales f
 JOIN gold.dim_customers c ON f.customer_key = c.customer_key
 WHERE COALESCE(f.order_date, CURRENT_DATE) NOT BETWEEN c.valid_from AND c.valid_to;
 
--- Baraa-nın yoxlaması: model tam bağlıdırmı (gözlənilən: boş nəticə)
+-- Model connectivity: every fact row joins its dimensions (expected: no rows)
 SELECT f.*
 FROM gold.fact_sales f
 LEFT JOIN gold.dim_customers c ON f.customer_key = c.customer_key
 LEFT JOIN gold.dim_products  p ON f.product_key  = p.product_key
 WHERE c.customer_key IS NULL OR p.product_key IS NULL;
 
--- Reconciliation: məbləğlər silver ilə eyni olmalıdır
+-- Reconciliation: totals must equal silver
 SELECT (SELECT SUM(sls_sales)    FROM silver.crm_sales_details) AS silver_sales,
        (SELECT SUM(sales_amount) FROM gold.fact_sales)          AS gold_sales,
        (SELECT SUM(sls_quantity) FROM silver.crm_sales_details) AS silver_qty,
        (SELECT SUM(quantity)     FROM gold.fact_sales)          AS gold_qty;
 
--- Smoke test: star schema biznes sualına cavab verir
+-- Smoke test: the star schema answers a business question
 SELECT c.country, p.category, SUM(f.sales_amount) AS total_sales
 FROM gold.fact_sales f
 JOIN gold.dim_customers c ON f.customer_key = c.customer_key

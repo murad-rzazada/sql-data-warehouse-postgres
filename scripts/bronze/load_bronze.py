@@ -26,7 +26,7 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parents[2]      # dwh-baraa/
 DATASETS = PROJECT_ROOT / "datasets"
 
-# (bronze cədvəli, CSV faylı)
+# (bronze table, CSV file)
 SOURCES = [
     ("bronze.crm_cust_info",     DATASETS / "source_crm" / "cust_info.csv"),
     ("bronze.crm_prd_info",      DATASETS / "source_crm" / "prd_info.csv"),
@@ -42,39 +42,39 @@ logger = logging.getLogger(__name__)
 
 
 def count_file_rows(path):
-    """Fayldakı data sətirləri (başlıqsız)."""
+    """Number of data rows in the file (without the header)."""
     with open(path, encoding="utf-8") as f:
         return sum(1 for line in f if line.strip()) - 1
 
 
 def load_table(conn, table, path):
     t0 = time.time()
-    with conn.transaction():                              # TRUNCATE + COPY birlikdə
+    with conn.transaction():                              # TRUNCATE + COPY together
         with conn.cursor() as cur:
             cur.execute(f"TRUNCATE TABLE {table}")
             with cur.copy(f"COPY {table} FROM STDIN WITH (FORMAT csv, HEADER true)") as copy:
                 with open(path, "rb") as f:
-                    while chunk := f.read(1024 * 1024):  # 1 MB hissələrlə
+                    while chunk := f.read(1024 * 1024):  # in 1 MB chunks
                         copy.write(chunk)
             cur.execute(f"SELECT COUNT(*) FROM {table}")
             db_rows = cur.fetchone()[0]
 
     file_rows = count_file_rows(path)
     status = "OK" if db_rows == file_rows else "MISMATCH"
-    logger.info("%-26s %7s sətir (faylda %7s) %-8s %.1f san",
+    logger.info("%-26s %7s rows (file: %7s) %-8s %.1f s",
                 table, db_rows, file_rows, status, time.time() - t0)
     if status == "MISMATCH":
-        logger.warning("%s: cədvəl ilə fayl arasında fərq var", table)
+        logger.warning("%s: row count differs between table and file", table)
 
 
 def main():
     load_dotenv(PROJECT_ROOT / ".env")
     dsn = os.getenv("NEON_DWH_DSN")
     if not dsn:
-        raise RuntimeError("NEON_DWH_DSN .env-də tapılmadı")
+        raise RuntimeError("NEON_DWH_DSN not found in .env")
 
     start = time.time()
-    logger.info("Bronze yüklənməsi başladı")
+    logger.info("Bronze load started")
     try:
         with psycopg.connect(dsn) as conn:
             current_source = None
@@ -85,9 +85,9 @@ def main():
                     current_source = source
                 load_table(conn, table, path)
     except Exception:
-        logger.exception("Bronze yüklənməsi uğursuz oldu")
+        logger.exception("Bronze load failed")
         raise
-    logger.info("Bronze yüklənməsi bitdi: %.1f saniyə", time.time() - start)
+    logger.info("Bronze load finished: %.1f s", time.time() - start)
 
 
 if __name__ == "__main__":

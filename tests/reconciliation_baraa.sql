@@ -11,7 +11,7 @@ Last result (2026-12-09): all 10 metrics match.
 ===============================================================================
 */
 
--- Reconciliation: PostgreSQL DWH vs Baraa-nın SQL Server gold nəticəsi
+-- Reconciliation: PostgreSQL DWH vs the original SQL Server gold output
 SELECT 'customers'          AS metric, (SELECT COUNT(*) FROM gold.dim_customers)::TEXT AS ours, '18484' AS baraa
 UNION ALL SELECT 'products',          (SELECT COUNT(*) FROM gold.dim_products)::TEXT,  '295'
 UNION ALL SELECT 'sales rows',        (SELECT COUNT(*) FROM gold.fact_sales)::TEXT,    '60398'
