@@ -52,6 +52,22 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ Data quality journal `silver.dq_issues`: rejected (quarantine) and repaired rows with the original bronze row as JSON; reconciliation bronze = silver + rejected.
 - 🔜 Planned: Guest member (`-1`) for anonymous sales + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
 
+## Run locally with Docker
+```bash
+cp .env.example .env          # set your own password in .env
+docker compose up -d          # PostgreSQL 17 in a container
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# create schemas, tables and procedures
+docker exec -i dwh-postgres psql -U dwh -d datawarehouse -c "CREATE SCHEMA IF NOT EXISTS bronze; CREATE SCHEMA IF NOT EXISTS silver; CREATE SCHEMA IF NOT EXISTS gold;"
+for f in scripts/bronze/ddl_bronze.sql scripts/silver/ddl_silver.sql scripts/silver/proc_load_silver.sql scripts/gold/ddl_gold.sql scripts/gold/proc_load_gold.sql; do
+  docker exec -i dwh-postgres psql -U dwh -d datawarehouse -v ON_ERROR_STOP=1 < "$f"
+done
+
+python run_pipeline.py        # bronze -> silver -> gold
+```
+
 ## About me
 **Murad Rzazada** – BI developer (SQL, Oracle) moving into data engineering.
 Building end-to-end data pipelines with Python, PostgreSQL and cloud tools.
