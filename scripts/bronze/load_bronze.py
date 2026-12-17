@@ -12,16 +12,16 @@ Purpose:
     files, so Python streams each file with COPY ... FROM STDIN.
 
 Usage:
-    .venv/Scripts/python.exe scripts/bronze/load_bronze.py
+    python -m scripts.bronze.load_bronze
 ===============================================================================
 """
 import logging
-import os
 import time
 from pathlib import Path
 
 import psycopg
-from dotenv import load_dotenv
+
+from scripts.config import get_dsn
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]      # dwh-baraa/
 DATASETS = PROJECT_ROOT / "datasets"
@@ -68,11 +68,7 @@ def load_table(conn, table, path):
 
 
 def main():
-    load_dotenv(PROJECT_ROOT / ".env")
-    dsn = os.getenv("DWH_DSN")
-    if not dsn:
-        raise RuntimeError("DWH_DSN not found in .env")
-
+    dsn = get_dsn()
     start = time.time()
     logger.info("Bronze load started")
     try:
