@@ -1,8 +1,23 @@
 # SQL Data Warehouse on PostgreSQL
 
-Modern data warehouse built with the **Medallion architecture** (bronze → silver → gold) on **PostgreSQL (Neon)**.
+Modern data warehouse built with the **Medallion architecture** (bronze → silver → gold) on **PostgreSQL 17**. Runs locally in **Docker** with one command; also runs on any PostgreSQL (e.g. Neon).
 
 Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com/DataWithBaraa/sql-data-warehouse-project), originally built on SQL Server. All scripts are rewritten for PostgreSQL.
+
+## Quick start (Docker)
+```bash
+cp .env.example .env          # set your own password in .env
+docker compose up -d          # PostgreSQL 17; on first start it creates schemas, tables and procedures
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python run_pipeline.py        # bronze -> silver -> gold
+```
+Run the tests against the container:
+```bash
+docker exec -i dwh-postgres psql -U dwh -d datawarehouse < tests/reconciliation_baraa.sql
+```
+Rebuild the database from scratch: `docker compose down -v && docker compose up -d`
+(the volume is deleted; schemas and tables are recreated by `docker/initdb/01_init.sh`).
 
 ## Architecture
 ![Data Architecture](docs/data_architecture.png)
@@ -27,12 +42,14 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 
 ## Project structure
 - `datasets/` – source CSV files (CRM, ERP)
+- `docker/initdb/` – database initialization on first container start
+- `docker-compose.yml` – local PostgreSQL 17 with a named volume and a healthcheck
 - `docs/` – architecture and data model diagrams, data catalog
-- `scripts/` – SQL scripts (bronze, silver, gold)
+- `scripts/` – SQL scripts (bronze, silver, gold) and `config.py` (connection settings)
 - `tests/` – data quality checks, SCD2 test, reconciliation
 - `run_pipeline.py` – runs the full pipeline (bronze → silver → gold)
 
-## How to run
+## Manual setup (without Docker, e.g. Neon)
 0. Python 3.11+: `python -m venv .venv`, activate it, then `pip install -r requirements.txt`
 1. Create the database and schemas: `scripts/init_database.sql`
 2. Create tables: `scripts/bronze/ddl_bronze.sql`, `scripts/silver/ddl_silver.sql`, `scripts/gold/ddl_gold.sql`
@@ -50,27 +67,12 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ Hybrid SCD on `dim_customers`: SCD2 for `country`, `marital_status`, SCD1 for the rest (`tests/test_scd2.sql`).
 - ✅ Late-arriving customers: inferred members, filled in place when the customer arrives (`tests/test_late_arriving.sql`).
 - ✅ Data quality journal `silver.dq_issues`: rejected (quarantine) and repaired rows with the original bronze row as JSON; reconciliation bronze = silver + rejected.
-- 🔜 Planned: Guest member (`-1`) for anonymous sales + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
-
-## Run locally with Docker
-```bash
-cp .env.example .env          # set your own password in .env
-docker compose up -d          # PostgreSQL 17 in a container
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-# create schemas, tables and procedures
-docker exec -i dwh-postgres psql -U dwh -d datawarehouse -c "CREATE SCHEMA IF NOT EXISTS bronze; CREATE SCHEMA IF NOT EXISTS silver; CREATE SCHEMA IF NOT EXISTS gold;"
-for f in scripts/bronze/ddl_bronze.sql scripts/silver/ddl_silver.sql scripts/silver/proc_load_silver.sql scripts/gold/ddl_gold.sql scripts/gold/proc_load_gold.sql; do
-  docker exec -i dwh-postgres psql -U dwh -d datawarehouse -v ON_ERROR_STOP=1 < "$f"
-done
-
-python run_pipeline.py        # bronze -> silver -> gold
-```
+- ✅ Docker: PostgreSQL in a container, automatic database initialization, full pipeline in ~2 s locally.
+- 🔜 Planned: pipeline image (Dockerfile), CI with automated tests; Guest member (`-1`) + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
 
 ## About me
 **Murad Rzazada** – BI developer (SQL, Oracle) moving into data engineering.
-Building end-to-end data pipelines with Python, PostgreSQL and cloud tools.
+Building end-to-end data pipelines with Python, PostgreSQL and Docker.
 
 [LinkedIn](https://www.linkedin.com/in/murad-rzazada-694422225/) · [GitHub](https://github.com/murad-rzazada)
 
