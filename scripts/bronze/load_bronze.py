@@ -69,9 +69,9 @@ def load_table(conn, table, path):
 
 def main():
     load_dotenv(PROJECT_ROOT / ".env")
-    dsn = os.getenv("NEON_DWH_DSN")
+    dsn = os.getenv("DWH_DSN")
     if not dsn:
-        raise RuntimeError("NEON_DWH_DSN not found in .env")
+        raise RuntimeError("DWH_DSN not found in .env")
 
     start = time.time()
     logger.info("Bronze load started")

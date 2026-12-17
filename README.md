@@ -37,7 +37,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 1. Create the database and schemas: `scripts/init_database.sql`
 2. Create tables: `scripts/bronze/ddl_bronze.sql`, `scripts/silver/ddl_silver.sql`, `scripts/gold/ddl_gold.sql`
 3. Create procedures: `scripts/silver/proc_load_silver.sql`, `scripts/gold/proc_load_gold.sql`
-4. Add `NEON_DWH_DSN` to `.env`, then run the full pipeline:
+4. Add `DWH_DSN` to `.env`, then run the full pipeline:
    `python run_pipeline.py` (bronze → silver → gold)
 5. Validate: `tests/quality_checks_silver.sql`, `tests/quality_checks_gold.sql`, `tests/reconciliation_baraa.sql`
 6. Scenario tests (run inside `BEGIN … ROLLBACK`, data stays unchanged): `tests/test_scd2.sql`, `tests/test_late_arriving.sql`
