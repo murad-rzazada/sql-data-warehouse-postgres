@@ -23,7 +23,7 @@ def call_procedure(layer: str, procedure: str) -> None:
     load_dotenv(PROJECT_ROOT / ".env")
     start = time.time()
     logger.info("%s load started", layer.capitalize())
-    with psycopg.connect(os.environ["NEON_DWH_DSN"]) as conn:
+    with psycopg.connect(os.environ["DWH_DSN"]) as conn:
         conn.add_notice_handler(
             lambda diag: logger.info("[%s] %s", layer, diag.message_primary)
         )
