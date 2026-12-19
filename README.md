@@ -6,12 +6,13 @@ Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com
 
 ## Quick start (Docker)
 ```bash
-cp .env.example .env          # set your own password in .env
-docker compose up -d          # PostgreSQL 17; on first start it creates schemas, tables and procedures
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python run_pipeline.py        # bronze -> silver -> gold
+cp .env.example .env                 # set your own password in .env
+docker compose up -d                 # PostgreSQL 17; on first start it creates schemas, tables and procedures
+docker compose run --rm pipeline     # builds the pipeline image on first run, then bronze -> silver -> gold
 ```
+Without Docker for the pipeline (local Python):
+`python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && python run_pipeline.py`
+
 Run the tests against the container:
 ```bash
 docker exec -i dwh-postgres psql -U dwh -d datawarehouse < tests/reconciliation_baraa.sql
@@ -44,6 +45,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - `datasets/` – source CSV files (CRM, ERP)
 - `docker/initdb/` – database initialization on first container start
 - `docker-compose.yml` – local PostgreSQL 17 with a named volume and a healthcheck
+- `Dockerfile` – pipeline image (Python 3.14-slim, non-root user)
 - `docs/` – architecture and data model diagrams, data catalog
 - `scripts/` – SQL scripts (bronze, silver, gold) and `config.py` (connection settings)
 - `tests/` – data quality checks, SCD2 test, reconciliation
@@ -67,8 +69,8 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ Hybrid SCD on `dim_customers`: SCD2 for `country`, `marital_status`, SCD1 for the rest (`tests/test_scd2.sql`).
 - ✅ Late-arriving customers: inferred members, filled in place when the customer arrives (`tests/test_late_arriving.sql`).
 - ✅ Data quality journal `silver.dq_issues`: rejected (quarantine) and repaired rows with the original bronze row as JSON; reconciliation bronze = silver + rejected.
-- ✅ Docker: PostgreSQL in a container, automatic database initialization, full pipeline in ~2 s locally.
-- 🔜 Planned: pipeline image (Dockerfile), CI with automated tests; Guest member (`-1`) + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
+- ✅ Docker: PostgreSQL in a container with automatic initialization; the pipeline runs in its own image (`docker compose run --rm pipeline`).
+- 🔜 Planned: CI with automated tests; Guest member (`-1`) + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
 
 ## About me
 **Murad Rzazada** – BI developer (SQL, Oracle) moving into data engineering.

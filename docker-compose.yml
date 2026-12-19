@@ -18,5 +18,14 @@ services:
       timeout: 5s
       retries: 10
 
+  pipeline:
+    build: .
+    environment:
+      DWH_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ["pipeline"]
+
 volumes:
   pgdata:
