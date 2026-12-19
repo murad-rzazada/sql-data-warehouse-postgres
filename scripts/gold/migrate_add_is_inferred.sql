@@ -1,6 +1,6 @@
 /*
 ===============================================================================
-Migration: add is_inferred to gold.dim_customers (run ONCE on Neon)
+Migration: add is_inferred to gold.dim_customers (run ONCE on an existing database)
 ===============================================================================
 Purpose:
     Adds the inferred-member flag without dropping the table:

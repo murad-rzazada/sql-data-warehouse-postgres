@@ -8,8 +8,8 @@ Purpose:
     leaves the previous data in place.
 
     PostgreSQL equivalent of Baraa's 'bronze.load_bronze' stored procedure.
-    BULK INSERT cannot be used: Neon runs in the cloud and cannot read local
-    files, so Python streams each file with COPY ... FROM STDIN.
+    BULK INSERT cannot be used: the database runs in a container or in the
+    cloud and cannot read files from this machine, so Python streams each file with COPY ... FROM STDIN.
 
 Usage:
     python -m scripts.bronze.load_bronze

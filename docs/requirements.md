@@ -14,8 +14,8 @@ enabling analytical reporting and informed decision-making.
 ## Adaptations from the original project
 | Original | This project | Reason |
 |---|---|---|
-| SQL Server | PostgreSQL (Neon) | Target stack |
-| `BULK INSERT` | Python + `COPY` | Cloud database cannot read local files |
+| SQL Server | PostgreSQL 17 (Docker; also runs on Neon) | Target stack |
+| `BULK INSERT` | Python + `COPY ... FROM STDIN` | The database (container or cloud) cannot read files from this machine |
 | No historization | Hybrid SCD: SCD2 for `country`, `marital_status`, SCD1 for the rest | Correct historical reporting |
 | Gold as views | Gold as tables (IDENTITY surrogate keys, FK + grain constraints) | Stable keys, enforced integrity |
 | Silent cleansing | DQ journal `silver.dq_issues` (rejected / repaired rows) | Traceability, reconciliation |

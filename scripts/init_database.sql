@@ -7,7 +7,8 @@ Script Purpose:
     medallion layers: bronze, silver, gold.
 
 How to run:
-    Part 1 - connect to the default database 'neondb' and run it.
+    With Docker this script is not needed: docker/initdb/01_init.sh does the same on first start.
+    Part 1 - connect to the server's default database (e.g. 'postgres'; 'neondb' on Neon) and run it.
     Part 2 - connect to 'datawarehouse' and run it.
     (PostgreSQL has no USE statement; you switch databases by connecting.)
 
@@ -18,7 +19,7 @@ WARNING:
 ===============================================================================
 */
 
--- Part 1: run while connected to 'neondb'
+-- Part 1: run while connected to the default database
 -- DROP DATABASE IF EXISTS datawarehouse WITH (FORCE);
 CREATE DATABASE datawarehouse;
 

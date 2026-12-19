@@ -1,6 +1,6 @@
 /*
 ===============================================================================
-Migration: create silver.dq_issues (run ONCE on Neon)
+Migration: create silver.dq_issues (run ONCE on an existing database)
 ===============================================================================
 Purpose:
     Creates the DQ journal without touching the existing silver tables.
