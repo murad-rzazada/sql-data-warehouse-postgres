@@ -4,6 +4,12 @@ Modern data warehouse built with the **Medallion architecture** (bronze → silv
 
 Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com/DataWithBaraa/sql-data-warehouse-project), originally built on SQL Server. All scripts are rewritten for PostgreSQL.
 
+## Prerequisites
+- Docker Engine with the Compose plugin (`docker compose version`)
+- Git
+- Optional: Python 3.11+ to run the pipeline without Docker
+- Windows: [WSL2 + Docker Engine setup](docs/setup_wsl_docker.md)
+
 ## Quick start (Docker)
 ```bash
 cp .env.example .env                 # set your own password in .env
