@@ -1,5 +1,7 @@
 # SQL Data Warehouse on PostgreSQL
 
+[![CI](https://github.com/murad-rzazada/sql-data-warehouse-postgres/actions/workflows/ci.yml/badge.svg)](https://github.com/murad-rzazada/sql-data-warehouse-postgres/actions/workflows/ci.yml)
+
 Modern data warehouse built with the **Medallion architecture** (bronze → silver → gold) on **PostgreSQL 17**. Runs locally in **Docker** with one command; also runs on any PostgreSQL (e.g. Neon).
 
 Adapted from the [Data with Baraa SQL Data Warehouse Project](https://github.com/DataWithBaraa/sql-data-warehouse-project), originally built on SQL Server. All scripts are rewritten for PostgreSQL.
@@ -19,9 +21,9 @@ docker compose run --rm pipeline     # builds the pipeline image on first run, t
 Without Docker for the pipeline (local Python):
 `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && python run_pipeline.py`
 
-Run the tests against the container:
+Run the automated checks against the container (fails if any check fails):
 ```bash
-docker exec -i dwh-postgres psql -U dwh -d datawarehouse < tests/reconciliation_baraa.sql
+docker exec -i dwh-postgres psql -U dwh -d datawarehouse -v ON_ERROR_STOP=1 < tests/ci_checks.sql
 ```
 Rebuild the database from scratch: `docker compose down -v && docker compose up -d`
 (the volume is deleted; schemas and tables are recreated by `docker/initdb/01_init.sh`).
@@ -76,7 +78,8 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ Late-arriving customers: inferred members, filled in place when the customer arrives (`tests/test_late_arriving.sql`).
 - ✅ Data quality journal `silver.dq_issues`: rejected (quarantine) and repaired rows with the original bronze row as JSON; reconciliation bronze = silver + rejected.
 - ✅ Docker: PostgreSQL in a container with automatic initialization; the pipeline runs in its own image (`docker compose run --rm pipeline`).
-- 🔜 Planned: CI with automated tests; Guest member (`-1`) + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
+- ✅ CI with GitHub Actions: every pull request builds the warehouse from scratch, runs the pipeline twice and fails on any of 25 automated checks (`tests/ci_checks.sql`).
+- 🔜 Planned: Guest member (`-1`) + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
 
 ## About me
 **Murad Rzazada** – BI developer (SQL, Oracle) moving into data engineering.

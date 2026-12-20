@@ -1,0 +1,52 @@
+# CI: build the warehouse from scratch on every pull request and push to main,
+# run the pipeline twice (idempotency) and fail if any automated check fails.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:          # manual run from the Actions tab
+
+permissions:
+  contents: read
+
+concurrency:                  # a new push cancels the older run of the same branch
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  warehouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Create .env from the example (throwaway test password)
+        run: cp .env.example .env
+
+      - name: Start PostgreSQL and wait until it is healthy
+        run: docker compose up -d --wait
+
+      - name: Run the pipeline (bronze -> silver -> gold)
+        run: docker compose run --rm pipeline
+
+      - name: Automated checks
+        run: docker exec -i dwh-postgres psql -U dwh -d datawarehouse -v ON_ERROR_STOP=1 < tests/ci_checks.sql
+
+      - name: Run the pipeline again (must not change the result)
+        run: docker compose run --rm pipeline
+
+      - name: Automated checks after the second run
+        run: docker exec -i dwh-postgres psql -U dwh -d datawarehouse -v ON_ERROR_STOP=1 < tests/ci_checks.sql
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Clean up
+        if: always()
+        run: docker compose down -v
