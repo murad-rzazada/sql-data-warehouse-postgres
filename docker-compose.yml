@@ -20,6 +20,9 @@ services:
 
   pipeline:
     build: .
+    volumes:
+      - /etc/localtime:/etc/localtime:ro   # use the host time zone in logs
+      - ./datasets:/app/datasets:ro          # source files are read at run time, not baked into the image
     environment:
       DWH_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
     depends_on:

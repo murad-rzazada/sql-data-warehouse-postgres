@@ -25,6 +25,20 @@ Run the automated checks against the container (fails if any check fails):
 ```bash
 docker exec -i dwh-postgres psql -U dwh -d datawarehouse -v ON_ERROR_STOP=1 < tests/ci_checks.sql
 ```
+Full run in one command (database → pipeline → checks), with a log file in `logs/`:
+```bash
+scripts/run.sh
+```
+
+### Scheduled run (cron)
+Run every day at 06:30 (`crontab -e`, one line; use the absolute path):
+```
+30 6 * * * /home/<user>/projects/sql-data-warehouse-postgres/scripts/run.sh >/dev/null 2>&1
+```
+The script finds the project by itself, keeps only one run at a time (`flock`),
+writes `logs/pipeline_<date>_<time>.log` and deletes logs older than 14 days.
+On WSL, cron runs only while WSL is running.
+
 Rebuild the database from scratch: `docker compose down -v && docker compose up -d`
 (the volume is deleted; schemas and tables are recreated by `docker/initdb/01_init.sh`).
 
@@ -79,6 +93,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ Data quality journal `silver.dq_issues`: rejected (quarantine) and repaired rows with the original bronze row as JSON; reconciliation bronze = silver + rejected.
 - ✅ Docker: PostgreSQL in a container with automatic initialization; the pipeline runs in its own image (`docker compose run --rm pipeline`).
 - ✅ CI with GitHub Actions: every pull request builds the warehouse from scratch, runs the pipeline twice and fails on any of 25 automated checks (`tests/ci_checks.sql`).
+- ✅ Scheduling: `scripts/run.sh` runs database → pipeline → checks with logs; scheduled with cron.
 - 🔜 Planned: Guest member (`-1`) + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
 
 ## About me
