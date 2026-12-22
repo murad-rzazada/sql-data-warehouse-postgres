@@ -30,5 +30,25 @@ services:
         condition: service_healthy
     profiles: ["pipeline"]
 
+  oracle:
+    image: gvenzl/oracle-free:23
+    container_name: dwh-oracle
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD}             # SYS and SYSTEM password
+      APP_USER: dwh                                   # schema that holds the gold copy
+      APP_USER_PASSWORD: ${ORACLE_APP_PASSWORD}
+    ports:
+      - "1521:1521"
+    volumes:
+      - oradata:/opt/oracle/oradata                   # database files survive container restarts
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    profiles: ["oracle"]                              # starts only with --profile oracle
+
 volumes:
   pgdata:
+  oradata:
