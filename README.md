@@ -39,6 +39,21 @@ The script finds the project by itself, keeps only one run at a time (`flock`),
 writes `logs/pipeline_<date>_<time>.log` and deletes logs older than 14 days.
 On WSL, cron runs only while WSL is running.
 
+### Oracle copy of the gold layer (optional)
+The gold layer can be copied to **Oracle Database Free** (23ai/26ai) for comparison and tuning work.
+Oracle runs only with the `oracle` Compose profile, so the normal stack, `run.sh` and CI do not start it.
+```bash
+docker compose --profile oracle up -d oracle        # first start: ~1 min (DATABASE IS READY TO USE!)
+pip install -r requirements-oracle.txt              # python-oracledb (thin mode, no Oracle Client needed)
+python -m scripts.oracle.copy_gold_to_oracle        # PostgreSQL gold -> Oracle (full refresh)
+docker exec -i dwh-oracle bash -c 'sqlplus -s "$APP_USER/$APP_USER_PASSWORD@FREEPDB1"' < tests/reconciliation_oracle.sql
+```
+- Connection: `localhost:1521`, service `FREEPDB1`, user `dwh` (password: `ORACLE_APP_PASSWORD` in `.env`).
+- `fact_sales` is range-partitioned by month; the copy script creates one partition per month in the data.
+  Interval partitioning is not used because it cannot store a `NULL` partition key (19 orders have no date);
+  they go to the `p_unknown` (`MAXVALUE`) partition, which the reconciliation checks.
+- Reconciliation: the same 10 metrics as the original project plus 2 partition checks (`all 12 checks match`).
+
 Rebuild the database from scratch: `docker compose down -v && docker compose up -d`
 (the volume is deleted; schemas and tables are recreated by `docker/initdb/01_init.sh`).
 
@@ -94,6 +109,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ Docker: PostgreSQL in a container with automatic initialization; the pipeline runs in its own image (`docker compose run --rm pipeline`).
 - ✅ CI with GitHub Actions: every pull request builds the warehouse from scratch, runs the pipeline twice and fails on any of 25 automated checks (`tests/ci_checks.sql`).
 - ✅ Scheduling: `scripts/run.sh` runs database → pipeline → checks with logs; scheduled with cron.
+- ✅ Oracle: gold layer copied to Oracle Database Free with monthly range partitions; reconciled 1:1 (`tests/reconciliation_oracle.sql`).
 - 🔜 Planned: Guest member (`-1`) + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
 
 ## About me
