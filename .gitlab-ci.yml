@@ -1,0 +1,60 @@
+# GitLab CI: the same checks as .github/workflows/ci.yml, on a self-hosted runner.
+# Build the warehouse from scratch, run the pipeline twice (idempotency) and
+# fail if any automated check fails.
+#
+# Runner: docker executor (tags wsl, docker), privileged for Docker-in-Docker.
+# Each job gets its own Docker daemon (the docker:dind service), so the job's
+# dwh-postgres never touches the containers on the runner's host.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"     # every merge request
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH            # every push to main (after a merge)
+    - if: $CI_PIPELINE_SOURCE == "web"                       # manual run: Build > Pipelines > Run pipeline
+
+stages:
+  - validate
+  - test
+
+default:
+  tags: [wsl, docker]          # run on our runner only
+  image: docker:27             # docker CLI + compose plugin
+  interruptible: true          # a newer pipeline of the same MR cancels this one
+
+variables:
+  # compose files used by every docker compose command in this pipeline
+  COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
+
+# Stage 1: is the compose configuration valid? Fast, no Docker daemon needed.
+compose-config:
+  stage: validate
+  script:
+    - cp .env.example .env                        # throwaway test password
+    - docker compose --profile pipeline config --quiet
+    - echo "compose configuration OK"
+
+# Stage 2: build and test the warehouse inside Docker-in-Docker.
+warehouse:
+  stage: test
+  timeout: 15m
+  services:
+    - name: docker:27-dind     # a separate Docker daemon for this job only
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376                 # talk to the dind service, not to the host
+    DOCKER_TLS_CERTDIR: /certs                     # dind creates TLS certificates here
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client                # shared with the job via the runner volume /certs/client
+  before_script:
+    - until docker info > /dev/null 2>&1; do sleep 1; done   # wait until the dind daemon is ready
+    - docker version --format 'client {{.Client.Version}} / server {{.Server.Version}}'
+    - cp .env.example .env
+  script:
+    - docker compose up -d --wait                                     # PostgreSQL, healthy
+    - docker compose run --rm -T pipeline                             # bronze -> silver -> gold
+    - docker exec -i dwh-postgres psql -U dwh -d datawarehouse -v ON_ERROR_STOP=1 < tests/ci_checks.sql
+    - docker compose run --rm -T pipeline                             # second run: must not change the result
+    - docker exec -i dwh-postgres psql -U dwh -d datawarehouse -v ON_ERROR_STOP=1 < tests/ci_checks.sql
+  after_script:
+    - if [ "$CI_JOB_STATUS" = "failed" ]; then docker compose logs; fi   # container logs on failure
+    - docker compose down -v                                            # clean up (dind is removed anyway)

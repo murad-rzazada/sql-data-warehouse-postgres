@@ -1,0 +1,10 @@
+# CI-only overrides for GitLab CI (Docker-in-Docker), used through COMPOSE_FILE
+# in .gitlab-ci.yml. Locally `docker compose` reads only docker-compose.yml.
+#
+# In Docker-in-Docker the bind mounts come from the dind container's file
+# system. The project directory (/builds/...) is shared with it, but
+# /etc/localtime may not exist there, so the pipeline keeps only the datasets mount.
+services:
+  pipeline:
+    volumes: !override
+      - ./datasets:/app/datasets:ro
