@@ -54,6 +54,9 @@ docker exec -i dwh-oracle bash -c 'sqlplus -s "$APP_USER/$APP_USER_PASSWORD@FREE
   Interval partitioning is not used because it cannot store a `NULL` partition key (19 orders have no date);
   they go to the `p_unknown` (`MAXVALUE`) partition, which the reconciliation checks.
 - Reconciliation: the same 10 metrics as the original project plus 2 partition checks (`all 12 checks match`).
+- SCD2 in PL/SQL: `scripts/oracle/load_dim_customers.sql` creates the procedure `load_dim_customers`
+  (staging table `stg_customers` -> `dim_customers`: SCD1 `MERGE`, SCD2 `MERGE`, `INSERT` of new versions).
+  `tests/test_scd2_oracle.sql` checks every branch (change, same-day change, new customer, inferred member, rerun) and rolls back.
 
 Rebuild the database from scratch: `docker compose down -v && docker compose up -d`
 (the volume is deleted; schemas and tables are recreated by `docker/initdb/01_init.sh`).
@@ -112,6 +115,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ Scheduling: `scripts/run.sh` runs database → pipeline → checks with logs; scheduled with cron.
 - ✅ Oracle: gold layer copied to Oracle Database Free with monthly range partitions; reconciled 1:1 (`tests/reconciliation_oracle.sql`).
 - ✅ Oracle tuning lab: 7 experiments with execution plans and measured results ([docs/oracle_tuning_lab.md](docs/oracle_tuning_lab.md)).
+- ✅ Oracle SCD2: the hybrid SCD load of `dim_customers` rewritten as a PL/SQL procedure, with a self-checking test.
 - 🔜 Planned: Guest member (`-1`) + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
 
 ## About me

@@ -4,7 +4,9 @@ DDL: gold layer on Oracle Database Free (23ai / 26ai)
 ===============================================================================
 Script Purpose:
     Creates the Oracle copy of the PostgreSQL gold layer in the DWH schema:
-    dim_customers, dim_products and fact_sales (partitioned by month).
+    dim_customers, dim_products and fact_sales (partitioned by month),
+    plus stg_customers: the customer source for the SCD2 procedure
+    load_dim_customers (scripts/oracle/load_dim_customers.sql).
     Run by scripts/oracle/copy_gold_to_oracle.py before every copy
     (full refresh: tables are dropped and recreated).
 
@@ -22,6 +24,23 @@ PostgreSQL -> Oracle differences used here:
 DROP TABLE IF EXISTS fact_sales PURGE;
 DROP TABLE IF EXISTS dim_customers PURGE;
 DROP TABLE IF EXISTS dim_products PURGE;
+DROP TABLE IF EXISTS stg_customers PURGE;
+
+-- ============ stg_customers (staging: source of the SCD2 load) ============
+-- One row per customer, integrated from silver (CRM + ERP), same query as the
+-- temp table in gold.load_gold() on PostgreSQL. Refreshed by every copy.
+CREATE TABLE stg_customers (
+    customer_id      NUMBER CONSTRAINT pk_stg_customers PRIMARY KEY,   -- business key
+    customer_number  VARCHAR2(50),
+    first_name       VARCHAR2(50),
+    last_name        VARCHAR2(50),
+    country          VARCHAR2(50),
+    marital_status   VARCHAR2(50),
+    gender           VARCHAR2(50),
+    birthdate        DATE,
+    create_date      DATE,
+    loaded_at        TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP
+);
 
 -- ============ dim_customers (hybrid SCD1 + SCD2) ============
 CREATE TABLE dim_customers (
