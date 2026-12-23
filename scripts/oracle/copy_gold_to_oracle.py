@@ -6,6 +6,8 @@ Steps:
        fact_sales gets one partition per month found in the data.
     2. Copy dim_products, dim_customers, fact_sales in batches; surrogate keys
        are kept, so the fact keys still point to the same dimension rows.
+       Fill stg_customers from silver: the source of the SCD2 procedure
+       load_dim_customers (scripts/oracle/load_dim_customers.sql).
     3. Move the identity columns past the copied keys.
     4. Gather optimizer statistics (DBMS_STATS).
 
@@ -48,6 +50,32 @@ TABLES = {
         "order_number", "product_key", "customer_key", "order_date", "shipping_date",
         "due_date", "sales_amount", "quantity", "price",
     ],
+    "stg_customers": [
+        "customer_id", "customer_number", "first_name", "last_name", "country",
+        "marital_status", "gender", "birthdate", "create_date",
+    ],
+}
+
+# Tables that are not copied from gold: read from this query instead.
+# stg_customers = the integrated customers from silver (same as the temp
+# table in gold.load_gold() on PostgreSQL).
+SOURCES = {
+    "stg_customers": """(
+        SELECT ci.cst_id             AS customer_id,
+               ci.cst_key            AS customer_number,
+               ci.cst_firstname      AS first_name,
+               ci.cst_lastname       AS last_name,
+               la.cntry              AS country,
+               ci.cst_marital_status AS marital_status,
+               CASE WHEN ci.cst_gndr != 'n/a' THEN ci.cst_gndr
+                    ELSE COALESCE(ca.gen, 'n/a')
+               END                   AS gender,
+               ca.bdate              AS birthdate,
+               ci.cst_create_date    AS create_date
+        FROM silver.crm_cust_info ci
+        LEFT JOIN silver.erp_cust_az12 ca ON ci.cst_key = ca.cid
+        LEFT JOIN silver.erp_loc_a101  la ON ci.cst_key = la.cid
+    ) AS src""",
 }
 IDENTITY_COLUMNS = {"dim_products": "product_key", "dim_customers": "customer_key"}
 
@@ -108,14 +136,14 @@ def oracle_connect() -> oracledb.Connection:
 
 
 def copy_table(pg: psycopg.Connection, ora: oracledb.Connection, table: str, columns: list[str]) -> int:
-    """Stream one gold table from PostgreSQL into Oracle in batches."""
+    """Stream one table (gold, or a SOURCES query) from PostgreSQL into Oracle in batches."""
     col_list = ", ".join(columns)
     binds = ", ".join(f":{i}" for i in range(1, len(columns) + 1))
     insert_sql = f"INSERT INTO {table} ({col_list}) VALUES ({binds})"
 
     rows = 0
     with pg.cursor(name=f"read_{table}") as src, ora.cursor() as dst:   # server-side cursor
-        src.execute(f"SELECT {col_list} FROM gold.{table}")
+        src.execute(f"SELECT {col_list} FROM {SOURCES.get(table, f'gold.{table}')}")
         while batch := src.fetchmany(BATCH_SIZE):
             if rows == 0:
                 # Declare bind types from the PostgreSQL column types instead of
