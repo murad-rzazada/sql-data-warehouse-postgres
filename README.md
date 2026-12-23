@@ -112,6 +112,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ Data quality journal `silver.dq_issues`: rejected (quarantine) and repaired rows with the original bronze row as JSON; reconciliation bronze = silver + rejected.
 - ✅ Docker: PostgreSQL in a container with automatic initialization; the pipeline runs in its own image (`docker compose run --rm pipeline`).
 - ✅ CI with GitHub Actions: every pull request builds the warehouse from scratch, runs the pipeline twice and fails on any of 25 automated checks (`tests/ci_checks.sql`).
+- 🟡 GitLab CI (`.gitlab-ci.yml`): the same checks on a self-hosted runner (gitlab-runner in Docker, docker executor, Docker-in-Docker; CI-only compose override in `docker-compose.ci.yml`). The runner is registered and online; pipelines on GitLab.com wait for account identity verification.
 - ✅ Scheduling: `scripts/run.sh` runs database → pipeline → checks with logs; scheduled with cron.
 - ✅ Oracle: gold layer copied to Oracle Database Free with monthly range partitions; reconciled 1:1 (`tests/reconciliation_oracle.sql`).
 - ✅ Oracle tuning lab: 7 experiments with execution plans and measured results ([docs/oracle_tuning_lab.md](docs/oracle_tuning_lab.md)).
