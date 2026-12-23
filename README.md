@@ -49,6 +49,7 @@ python -m scripts.oracle.copy_gold_to_oracle        # PostgreSQL gold -> Oracle 
 docker exec -i dwh-oracle bash -c 'sqlplus -s "$APP_USER/$APP_USER_PASSWORD@FREEPDB1"' < tests/reconciliation_oracle.sql
 ```
 - Connection: `localhost:1521`, service `FREEPDB1`, user `dwh` (password: `ORACLE_APP_PASSWORD` in `.env`).
+- Tuning lab: seven experiments on a 3-million-row partitioned copy of the fact table (statistics, index design, pruning, star transformation, partition maintenance). Scripts in `scripts/oracle/lab/`, results in [docs/oracle_tuning_lab.md](docs/oracle_tuning_lab.md).
 - `fact_sales` is range-partitioned by month; the copy script creates one partition per month in the data.
   Interval partitioning is not used because it cannot store a `NULL` partition key (19 orders have no date);
   they go to the `p_unknown` (`MAXVALUE`) partition, which the reconciliation checks.
@@ -110,6 +111,7 @@ Column descriptions: [Data Catalog](docs/data_catalog.md)
 - ✅ CI with GitHub Actions: every pull request builds the warehouse from scratch, runs the pipeline twice and fails on any of 25 automated checks (`tests/ci_checks.sql`).
 - ✅ Scheduling: `scripts/run.sh` runs database → pipeline → checks with logs; scheduled with cron.
 - ✅ Oracle: gold layer copied to Oracle Database Free with monthly range partitions; reconciled 1:1 (`tests/reconciliation_oracle.sql`).
+- ✅ Oracle tuning lab: 7 experiments with execution plans and measured results ([docs/oracle_tuning_lab.md](docs/oracle_tuning_lab.md)).
 - 🔜 Planned: Guest member (`-1`) + `NOT NULL` on `fact_sales.customer_key`; `dim_date`.
 
 ## About me

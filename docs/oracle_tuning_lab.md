@@ -36,6 +36,7 @@ How to read the plans:
 | 4 | Partition pruning | `EXTRACT(YEAR ...)`: 38 partitions, 45,526 buffers | date range: 12 partitions, 2,829 buffers | 16x fewer blocks, ~20x faster |
 | 5 | Star transformation | hash joins + full scan of 3,018K fact rows, 25,062 disk reads, 0.79 s | local bitmap indexes + star transformation: 41,400 fact rows, 1,202 disk reads, 0.20 s | 21x fewer disk reads, 4x faster |
 | 6 | DROP PARTITION + global index | plain drop: global index UNUSABLE, lookup = full scan, 25,686 buffers; REBUILD 6.3 s | `UPDATE GLOBAL INDEXES`: index stays VALID, drop 0.03 s, lookup 4 buffers | no outage, no rebuild |
+| 7 | Partition exchange | conventional INSERT straight into the fact table | load a staging table, then `EXCHANGE PARTITION`: segments swap owners, no row copied | constant-time publish, users never see a half-loaded month |
 
 ---
 
@@ -204,3 +205,34 @@ Lessons:
 - While entries are orphaned, Oracle hides them with an extra filter on the index step: `TBL$OR$IDX$PART$NUM(..., ROWID) = 1` (does the entry's partition still exist?).
 - The orphans are removed later by the `PMO_DEFERRED_GIDX_MAINT_JOB` maintenance job, or at once with `COALESCE CLEANUP` / `DBMS_PART.CLEANUP_GIDX`.
 - Design rule for a partitioned fact table: prefer LOCAL indexes; use a GLOBAL index only for lookups that do not contain the partition key (like `order_number` here), and always drop partitions with `UPDATE GLOBAL INDEXES`.
+
+## 7. Partition exchange (`08_partition_exchange.sql`)
+
+Experiment 6 dropped Jan and Feb 2011. Jan is loaded back with a partition exchange, Feb with a conventional INSERT.
+
+| Step | Action | Time |
+|---|---|---|
+| 1 | `CREATE TABLE fsb_stage FOR EXCHANGE WITH TABLE fact_sales_big` (18c+): identical structure | 0.15 s |
+| 2 | `INSERT /*+ APPEND */` 7,200 rows into the staging table, bitmap indexes, statistics | 0.7 s |
+| 3 | `LOCK TABLE ... PARTITION FOR (DATE '2011-01-15')`: creates the empty interval partition | 0.02 s |
+| 4 | `EXCHANGE PARTITION ... INCLUDING INDEXES WITH VALIDATION UPDATE GLOBAL INDEXES` | 0.26 s |
+| 5 | Feb 2011: conventional `INSERT` of 7,200 rows into the fact table | 0.07 s |
+
+Proof that no row was copied, `DATA_OBJECT_ID` (the physical segment):
+
+| Object | Before | After | Rows after |
+|---|---|---|---|
+| `FACT_SALES_BIG` partition `SYS_P1448` (Jan 2011) | 74108 | **74105** | 7,200 |
+| `FSB_STAGE` | 74105 | **74108** | 0 |
+
+After the exchange: local bitmap indexes 37 partitions, all USABLE; global index VALID, no orphaned entries.
+End state: 38 partitions, 3,018,950 rows (back to the original size).
+
+Lessons:
+
+- The exchange is a data dictionary operation: the staging segment becomes the partition and the empty partition segment becomes the staging table. Its time does not depend on the number of rows (except for `WITH VALIDATION` and `UPDATE GLOBAL INDEXES`, which do read the new rows).
+- With only 7,200 rows the plain INSERT was faster (0.07 s vs 0.26 s). The exchange pays off for large months: the heavy work (load, index build, statistics) happens on the staging table, and the fact table changes in one short step.
+- Users never see a half-loaded month, and a failed load leaves the fact table untouched.
+- `INCLUDING INDEXES` needs staging indexes that match the LOCAL indexes; `UPDATE GLOBAL INDEXES` keeps the global index usable (experiment 6).
+- `WITHOUT VALIDATION` skips the range check and is faster, but rows from the wrong month could land in the partition. Use it only when the source is trusted.
+- Gathering statistics on the whole table took 11.8 s. Real DWHs use incremental statistics (`INCREMENTAL = TRUE`) so only the changed partitions are scanned.
