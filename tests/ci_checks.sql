@@ -129,7 +129,10 @@ SELECT 'gold: totals equal silver (sales and quantity)',
        ((SELECT SUM(sls_sales) FROM silver.crm_sales_details)
             IS DISTINCT FROM (SELECT SUM(sales_amount) FROM gold.fact_sales))::INT
      + ((SELECT SUM(sls_quantity) FROM silver.crm_sales_details)
-            IS DISTINCT FROM (SELECT SUM(quantity) FROM gold.fact_sales))::INT;
+            IS DISTINCT FROM (SELECT SUM(quantity) FROM gold.fact_sales))::INT
+UNION ALL
+SELECT 'gold: no negative sales amounts',
+       (SELECT COUNT(*) FROM gold.fact_sales WHERE sales_amount < 0);
 
 -- Show every check in the log
 SELECT check_name, violations FROM ci_checks;
