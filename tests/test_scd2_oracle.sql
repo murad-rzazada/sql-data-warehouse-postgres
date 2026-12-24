@@ -12,8 +12,10 @@ ORA-20001 and stops the script.
     2. second change on the same day   -> today's version updated, no 3rd version
     3. new customer                    -> one version from 1900-01-01
     4. inferred placeholder arrives    -> filled in place, same key, no new version
-    5. run again without changes       -> 0 changed rows (idempotent)
-    6. every staged customer has exactly one current version
+    5. inferred placeholder, CRM values -> placeholder no longer inferred
+       equal to the placeholder ('n/a')    (regression test for the audit finding)
+    6. run again without changes       -> 0 changed rows (idempotent)
+    7. every staged customer has exactly one current version
 
 Only DML, no COMMIT: everything is rolled back at the end
 (DDL would commit implicitly in Oracle, so the test contains none).
@@ -167,7 +169,40 @@ BEGIN
 END;
 /
 
-PROMPT ===================== 5) run again without changes =====================
+PROMPT ===================== 5) inferred customer 99997, country and marital status unknown in the CRM too =====================
+DECLARE
+    k_before NUMBER;
+    n        NUMBER;
+    k_after  NUMBER;
+BEGIN
+    -- placeholder: country and marital_status are 'n/a' ...
+    INSERT INTO dim_customers (customer_id, customer_number, first_name, last_name, country,
+                               marital_status, gender, valid_from, is_inferred)
+    VALUES (99997, 'n/a', 'n/a', 'n/a', 'n/a', 'n/a', 'n/a', DATE '1900-01-01', TRUE)
+    RETURNING customer_key INTO k_before;
+
+    -- ... and the CRM does not know them either: the SCD2 columns do not change
+    INSERT INTO stg_customers (customer_id, customer_number, first_name, last_name, country,
+                               marital_status, gender, birthdate, create_date)
+    VALUES (99997, 'AW00099997', 'Unknown', 'Origin', 'n/a', 'n/a', 'Female',
+            DATE '1990-07-01', DATE '2026-01-01');
+
+    load_dim_customers;
+
+    SELECT COUNT(*), MAX(customer_key) INTO n, k_after FROM dim_customers WHERE customer_id = 99997;
+    IF n <> 1 OR k_after <> k_before THEN
+        RAISE_APPLICATION_ERROR(-20001, 'step 5: expected 1 version with the same key');
+    END IF;
+
+    SELECT COUNT(*) INTO n FROM dim_customers
+    WHERE  customer_id = 99997 AND is_current AND NOT is_inferred AND last_name = 'Origin';
+    IF n <> 1 THEN RAISE_APPLICATION_ERROR(-20001, 'step 5: placeholder still marked as inferred'); END IF;
+
+    DBMS_OUTPUT.PUT_LINE('OK   step 5: placeholder with unchanged values is no longer inferred');
+END;
+/
+
+PROMPT ===================== 6) run again without changes =====================
 DECLARE
     t0 TIMESTAMP WITH TIME ZONE := SYSTIMESTAMP;
     n  NUMBER;
@@ -176,13 +211,13 @@ BEGIN
     SELECT COUNT(*) INTO n FROM dim_customers
     WHERE  dwh_create_date >= t0 OR dwh_update_date >= t0;
     IF n <> 0 THEN
-        RAISE_APPLICATION_ERROR(-20001, 'step 5: expected 0 changed rows, got ' || n);
+        RAISE_APPLICATION_ERROR(-20001, 'step 6: expected 0 changed rows, got ' || n);
     END IF;
-    DBMS_OUTPUT.PUT_LINE('OK   step 5: 0 changed rows (idempotent)');
+    DBMS_OUTPUT.PUT_LINE('OK   step 6: 0 changed rows (idempotent)');
 END;
 /
 
-PROMPT ===================== 6) exactly one current version per staged customer =====================
+PROMPT ===================== 7) exactly one current version per staged customer =====================
 DECLARE
     n NUMBER;
 BEGIN
@@ -191,9 +226,9 @@ BEGIN
     WHERE  (SELECT COUNT(*) FROM dim_customers d
             WHERE d.customer_id = s.customer_id AND d.is_current) <> 1;
     IF n <> 0 THEN
-        RAISE_APPLICATION_ERROR(-20001, 'step 6: ' || n || ' customers without exactly one current version');
+        RAISE_APPLICATION_ERROR(-20001, 'step 7: ' || n || ' customers without exactly one current version');
     END IF;
-    DBMS_OUTPUT.PUT_LINE('OK   step 6: every staged customer has exactly one current version');
+    DBMS_OUTPUT.PUT_LINE('OK   step 7: every staged customer has exactly one current version');
     DBMS_OUTPUT.PUT_LINE('All SCD2 checks passed');
 END;
 /

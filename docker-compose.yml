@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # only this machine can connect, not the local network
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./scripts:/scripts:ro
@@ -38,7 +38,7 @@ services:
       APP_USER: dwh                                   # schema that holds the gold copy
       APP_USER_PASSWORD: ${ORACLE_APP_PASSWORD}
     ports:
-      - "1521:1521"
+      - "127.0.0.1:1521:1521"   # only this machine can connect, not the local network
     volumes:
       - oradata:/opt/oracle/oradata                   # database files survive container restarts
     healthcheck:

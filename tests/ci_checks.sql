@@ -100,7 +100,7 @@ SELECT 'gold: current version is open-ended',
        (SELECT COUNT(*) FROM gold.dim_customers WHERE is_current AND valid_to <> DATE '9999-12-31')
 UNION ALL
 SELECT 'gold: gender values standardized',
-       (SELECT COUNT(*) FROM gold.dim_customers WHERE gender NOT IN ('Female', 'Male', 'n/a'))
+       (SELECT COUNT(*) FROM gold.dim_customers WHERE gender IS NULL OR gender NOT IN ('Female', 'Male', 'n/a'))
 
 -- ============ Gold: dim_products ============
 UNION ALL
@@ -110,7 +110,7 @@ SELECT 'gold: products = current products in silver',
 UNION ALL
 SELECT 'gold: category values standardized',
        (SELECT COUNT(*) FROM gold.dim_products
-        WHERE category NOT IN ('Accessories', 'Bikes', 'Clothing', 'Components', 'n/a'))
+        WHERE category IS NULL OR category NOT IN ('Accessories', 'Bikes', 'Clothing', 'Components', 'n/a'))
 
 -- ============ Gold: fact_sales ============
 UNION ALL
@@ -143,10 +143,12 @@ DECLARE
     failed TEXT;
     total  INT;
 BEGIN
-    SELECT string_agg(check_name || ' (' || violations || ')', '; '), (SELECT COUNT(*) FROM ci_checks)
+    -- a NULL result counts as a failure (IS DISTINCT FROM 0), shown as "(NULL)"
+    SELECT string_agg(check_name || ' (' || COALESCE(violations::TEXT, 'NULL') || ')', '; '),
+           (SELECT COUNT(*) FROM ci_checks)
     INTO failed, total
     FROM ci_checks
-    WHERE violations <> 0;
+    WHERE violations IS DISTINCT FROM 0;
 
     IF failed IS NOT NULL THEN
         RAISE EXCEPTION 'CI checks failed: %', failed;

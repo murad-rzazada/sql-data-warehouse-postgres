@@ -59,7 +59,9 @@ BEGIN
         + DECODE(tgt.create_date,     src.create_date,     0, 1) > 0;
     DBMS_OUTPUT.PUT_LINE('>> SCD1 updated rows:          ' || SQL%ROWCOUNT);
 
-    -- 2) SCD2: current versions whose country or marital status changed.
+    -- 2) SCD2: current versions whose country or marital status changed,
+    --    and every inferred placeholder (even if both values are unchanged,
+    --    e.g. 'n/a' in the placeholder and 'n/a' in the CRM).
     --    The source already holds the current version's surrogate key, so ON
     --    does not need is_current (which is updated here: ORA-38104).
     --      inferred placeholder     -> fill in place, stays current
@@ -71,7 +73,8 @@ BEGIN
         FROM   stg_customers src
         JOIN   dim_customers cur
                ON cur.customer_id = src.customer_id AND cur.is_current
-        WHERE  DECODE(cur.country,        src.country,        0, 1)
+        WHERE  cur.is_inferred
+           OR  DECODE(cur.country,        src.country,        0, 1)
              + DECODE(cur.marital_status, src.marital_status, 0, 1) > 0
     ) src
     ON (tgt.customer_key = src.customer_key)
